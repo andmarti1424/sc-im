@@ -19,7 +19,7 @@ sc-im is based on [sc](https://en.wikipedia.org/wiki/Sc_(spreadsheet_calculator)
 - Vim movements commands for editing cell content.
 - UNDO / REDO.
 - 65.536 rows and 702 columns supported. (The number of rows can be expanded to 1.048.576 if wished).
-- CSV / TAB delimited / XLSX file import and export. ODS import. Markdown export.
+- CSV / TAB delimited / Markdown / XLSX file import and export. ODS import.
 - Key-mappings.
 - Autobackup.
 - Direct color support - specifing the RGB values, screen colors can be customized by user, even at runtime.
