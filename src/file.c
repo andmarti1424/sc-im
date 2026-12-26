@@ -663,7 +663,7 @@ void write_fd(FILE * f, struct roman * doc) {
                     //    (void) fprintf(f, "lock %s%d\n", coltoa((*pp)->col), (*pp)->row);
                     // new implementation
                     int c_aux = c;
-                    if ( (*pp)->flags & is_locked && c <= sh->maxcol && ( c == 0 || ( *ATBL(sh, sh->tbl, r, c-1) != NULL && ! ((*ATBL(sh, sh->tbl, r, c-1))->flags & is_locked) ) )) {
+                    if ( (*pp)->flags & is_locked && c <= sh->maxcol && ( c == 0 || *ATBL(sh, sh->tbl, r, c-1) == NULL || ! ((*ATBL(sh, sh->tbl, r, c-1))->flags & is_locked) )) {
                         while (c_aux <= sh->maxcol && *ATBL(sh, sh->tbl, r, c_aux) != NULL && (*ATBL(sh, sh->tbl, r, c_aux))->flags & is_locked )
                             c_aux++;
                         fprintf(f, "lock %s%d", coltoa((*pp)->col), (*pp)->row);
@@ -715,7 +715,7 @@ void write_marks(FILE * f) {
         if ( m->row == -1 && m->col == -1) {
             fprintf(f, "mark %c \"%s\" %s%d ", i, m->sheet->name, coltoa(m->rng->tlcol), m->rng->tlrow);
             fprintf(f, "%s%d\n", coltoa(m->rng->brcol), m->rng->brrow);
-        } else if ( m->row != 0 && m->row != 0) {
+        } else if (m->sheet != NULL) {
             fprintf(f, "mark %c \"%s\" %s%d\n", i, m->sheet->name, coltoa(m->col), m->row);
         }
     }
