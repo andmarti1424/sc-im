@@ -50,6 +50,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -81,6 +82,9 @@
 #include "trigger.h"
 #include "sheet.h"
 #include "vmtbl.h"
+#ifdef UNDO
+#include "undo.h"
+#endif
 
 
 #ifdef HAVE_PTHREAD
@@ -216,6 +220,52 @@ char get_delim(char *type) {
 
 
 /**
+ * \brief Write the current doc to a file, in the format given by its extension
+ * \param[in] curfile file name
+ * \return 0 on success; -1 on error
+ */
+static int write_by_extension(char * curfile) {
+    struct sheet * sh = session->cur_doc->cur_sh;
+    int len = strlen(curfile);
+
+    // treat csv
+    if (len > 4 && ! strcasecmp( & curfile[len-4], ".csv")) {
+        return export_delim(curfile, get_delim("csv"), 0, 0, sh->maxrow, sh->maxcol, 1);
+
+    // treat tab
+    } else if (len > 4 && (! strcasecmp( & curfile[len-4], ".tsv") || ! strcasecmp( & curfile[len-4], ".tab"))) {
+        return export_delim(curfile, '\t', 0, 0, sh->maxrow, sh->maxcol, 1);
+
+    // treat markdown format
+    } else if ((len > 3 && ! strcasecmp( & curfile[len-3], ".md")) || (len > 4 && ! strcasecmp( & curfile[len-4], ".mkd"))) {
+        return export_markdown(curfile, 0, 0, sh->maxrow, sh->maxcol);
+
+    // treat xlsx format
+    } else if (len > 5 && ! strcasecmp( & curfile[len-5], ".xlsx")) {
+#ifndef XLSX_EXPORT
+        sc_error("XLSX export support not compiled in. Please save file in other extension.");
+        return -1;
+#else
+        if (export_xlsx(curfile) != 0) {
+            sc_error("File could not be saved");
+            return -1;
+        }
+        sc_info("File \"%s\" written", curfile);
+        return 0;
+#endif
+
+    // prevent saving files with ".ods" in its name
+    } else if (len > 4 && ! strcasecmp( & curfile[len-4], ".ods")) {
+        sc_error("Cannot save \'%s\' file. ODS file saving is not yet supported.", curfile);
+        return -1;
+    }
+
+    // save in sc format
+    return writefile(curfile, 1);
+}
+
+
+/**
  * \brief Handle the save file process
  * This function handles the save file process
  * \return 0 on OK; -1 on error
@@ -224,7 +274,8 @@ int savefile() {
     struct roman * doc = session->cur_doc;
     char * curfile = doc->name;
     int force_rewrite = 0;
-    char name[BUFFERSIZE];
+    int has_name = wcslen(inputline) > 2;  // a file name was passed. ex. ":w name"
+    char name[BUFFERSIZE] = "";
 
 #ifndef NO_WORDEXP
     size_t len;
@@ -238,102 +289,73 @@ int savefile() {
 
     if (inputline[1] == L'!') force_rewrite = 1;
 
-    wcstombs(name, inputline, BUFFERSIZE);
-    del_range_chars(name, 0, 1 + force_rewrite);
+    if (has_name) {
+        wcstombs(name, inputline, BUFFERSIZE);
+        del_range_chars(name, 0, 1 + force_rewrite);
 
 #ifndef NO_WORDEXP
-    int rc;
-    if((rc=wordexp(name, &p, 0))!=0){;
-        sc_error("Failed expanding filepath: %s",worderror(rc));
-        return -1;
-    }
-    if ((len = strlen(p.we_wordv[0])) >= sizeof(name)) {
-        sc_error("File path too long");
+        int rc;
+        if ((rc = wordexp(name, &p, 0)) != 0) {
+            sc_error("Failed expanding filepath: %s", worderror(rc));
+            return -1;
+        }
+        if (p.we_wordc < 1) {
+            sc_error("There is no filename");
+            wordfree(&p);
+            return -1;
+        }
+        if ((len = strlen(p.we_wordv[0])) >= sizeof(name)) {
+            sc_error("File path too long");
+            wordfree(&p);
+            return -1;
+        }
+        memcpy(name, p.we_wordv[0], len+1);
         wordfree(&p);
-        return -1;
-    }
-    memcpy(name, p.we_wordv[0], len+1);
-    wordfree(&p);
 #endif
 
-    if (! force_rewrite && file_exists(name)) {
-        sc_error("File already exists. Use \"!\" to force rewrite.");
-        return -1;
-    }
+        // add sc extension if not present.
+        // this goes before checking if the file exists, and looks just at the
+        // file name: a dot in a directory is not an extension.
+        char * base = strrchr(name, '/');
+        base = base == NULL ? name : base + 1;
+        if (strchr(base, '.') == NULL) {
+            if (strlen(name) + strlen(".sc") >= PATHLEN) {
+                sc_error("File path too long");
+                return -1;
+            }
+            strcat(name, ".sc");
+        }
+
+        if (! force_rewrite && file_exists(name)) {
+            sc_error("File already exists. Use \"!\" to force rewrite.");
+            return -1;
+        }
 
 #ifdef AUTOBACKUP
-    // check if backup of curfile exists.
-    // if it exists, remove it.
-    if (curfile != NULL && strlen(curfile) && backup_exists(curfile)) remove_backup(curfile);
-
-    // check if backup of newfilename exists.
-    // if it exists and '!' is set, remove it.
-    // if it exists and no '!' is set, return.
-    if ((curfile == NULL || ! strlen(curfile)) && backup_exists(name)) {
-        if (!force_rewrite) {
+        // check if backup of newfilename exists.
+        // if it exists and no '!' is set, return.
+        if ((curfile == NULL || ! strlen(curfile)) && backup_exists(name) && ! force_rewrite) {
             sc_error("Backup file of %s exists. Use \"!\" to force the write process.", name);
             return -1;
-        } else remove_backup(name);
-    }
+        }
+#endif
+    } else
+        strcpy(name, curfile);
+
+    if (write_by_extension(name) < 0) return -1;
+
+    // the file is safe on disk. only now we can forget about the backups
+#ifdef AUTOBACKUP
+    if (curfile != NULL && strlen(curfile) && backup_exists(curfile)) remove_backup(curfile);
+    if (backup_exists(name)) remove_backup(name);
 #endif
 
     if (doc->name == NULL) doc->name = malloc(sizeof(char)*PATHLEN);
-    curfile = doc->name;
-    // copy newfilename to curfile
-    if (wcslen(inputline) > 2) {
-        strcpy(doc->name, name);
-    }
-
-    // add sc extension if not present
-    if (wcslen(inputline) > 2 && str_in_str(curfile, ".") == -1) {
-        sprintf(curfile + strlen(curfile), ".sc");
-
-    // treat csv
-    } else if (strlen(curfile) > 4 && (! strcasecmp( & curfile[strlen(curfile)-4], ".csv"))) {
-        export_delim(curfile, get_delim("csv"), 0, 0, doc->cur_sh->maxrow, doc->cur_sh->maxcol, 1);
-        doc->modflg = 0;
-        return 0;
-
-    // treat tab
-    } else if (strlen(curfile) > 4 && (! strcasecmp( & curfile[strlen(curfile)-4], ".tsv") ||
-        ! strcasecmp( & curfile[strlen(curfile)-4], ".tab"))){
-        export_delim(curfile, '\t', 0, 0, doc->cur_sh->maxrow, doc->cur_sh->maxcol, 1);
-        doc->modflg = 0;
-        return 0;
-
-    // treat markdown format
-    } else if (strlen(curfile) > 3 && ( ! strcasecmp( & curfile[strlen(curfile)-3], ".md") ||
-          ! strcasecmp( & curfile[strlen(curfile)-4], ".mkd"))){
-      export_markdown(curfile, 0, 0, doc->cur_sh->maxrow, doc->cur_sh->maxcol);
-      doc->modflg = 0;
-      return 0;
-
-    // treat xlsx format
-    } else if (strlen(curfile) > 5 && ( ! strcasecmp( & curfile[strlen(curfile)-5], ".xlsx") ||
-            ! strcasecmp( & curfile[strlen(curfile)-5], ".xlsx"))){
-#ifndef XLSX_EXPORT
-        sc_error("XLSX export support not compiled in. Please save file in other extension.");
-        return -1;
-#else
-        if (export_xlsx(curfile) == 0) {
-            sc_info("File \"%s\" written", curfile);
-            doc->modflg = 0;
-        } else
-            sc_error("File could not be saved");
-        return 0;
-#endif
-    // prevent saving files with ".ods" in its name
-    } else if (strlen(curfile) > 4 && (! strcasecmp( & curfile[strlen(curfile)-4], ".ods"))) {
-        sc_error("Cannot save \'%s\' file. ODS file saving is not yet supported.", curfile);
-        return -1;
-    }
-
-    // save in sc format
-    if (writefile(curfile, 1) < 0) {
-        sc_error("File could not be saved");
-        return -1;
-    }
+    strcpy(doc->name, name);
     doc->modflg = 0;
+#ifdef UNDO
+    undo_mark_saved();
+#endif
     return 0;
 }
 
@@ -351,32 +373,67 @@ int savefile() {
  * \return 0 on success; -1 on error
  */
 int writefile(char * fname, int verbose) {
-    FILE * f;
-    char save[PATHLEN];
-    char tfname[PATHLEN];
-    int pid;
+    FILE * f = NULL;
+    char path[PATHLEN];
+    char target[PATH_MAX];
+    char tmpname[PATH_MAX + 16];
+    struct stat st;
+    int pid = 0, fd, exists, err = 0;
+    int use_tmp = 0;
 
-    (void) strcpy(tfname, fname);
+    (void) strcpy(path, fname);
 
-    (void) strcpy(save, tfname);
+    if (verbose) sc_info("Writing file \"%s\"...", fname);
 
-    if ((f = openfile(tfname, &pid, NULL)) == NULL) {
-        if (verbose) sc_error("Can't create file \"%s\"", save);
-        return -1;
+    // Write to a temporary file and rename it when it is complete, so that an
+    // error or a crash in the middle does not destroy the previous version.
+    if (*path != '|' && *path != ' ' && findhome(path) != NULL) {
+        // follow symlinks, so we replace the file and not the link
+        if (realpath(path, target) == NULL) strcpy(target, path);
+        exists = stat(target, &st) == 0;
+
+        // The file is written in place when replacing it would lose something:
+        // devices, pipes, files with hard links or that belong to other user.
+        if (! exists || (S_ISREG(st.st_mode) && st.st_nlink == 1 && st.st_uid == geteuid() && access(target, W_OK) == 0)) {
+            snprintf(tmpname, sizeof(tmpname), "%s.XXXXXX", target);
+            if ((fd = mkstemp(tmpname)) != -1) {
+                mode_t mask = umask(0);
+                umask(mask);
+                if (exists && st.st_gid != getegid() && fchown(fd, -1, st.st_gid) != 0) {
+                    // cannot keep the group of the file
+                    close(fd);
+                    unlink(tmpname);
+                } else if (fchmod(fd, exists ? st.st_mode & 07777 : 0666 & ~mask) != 0 || (f = fdopen(fd, "w")) == NULL) {
+                    close(fd);
+                    unlink(tmpname);
+                } else
+                    use_tmp = 1;
+            }
+        }
     }
 
-    if (verbose) sc_info("Writing file \"%s\"...", save);
+    if (f == NULL && (f = openfile(path, &pid, NULL)) == NULL) {
+        if (verbose) sc_error("Can't create file \"%s\"", fname);
+        return -1;
+    }
 
     // traverse sheets of the current doc and save the data to file
     write_fd(f, session->cur_doc);
 
-    closefile(f, pid, 0);
+    if (use_tmp) {
+        if (fflush(f) != 0 || ferror(f) || fsync(fileno(f)) != 0) err = errno ? errno : EIO;
+        if (fclose(f) != 0 && ! err) err = errno;
+        if (! err && rename(tmpname, target) != 0) err = errno;
+        if (err) unlink(tmpname);
+    } else if (closefile(f, pid, 0) != 0)
+        err = errno ? errno : EIO;
 
-    if (! pid) {
-        (void) strcpy(session->cur_doc->name, save);
-        session->cur_doc->modflg = 0;
-        if (verbose) sc_info("File \"%s\" written", session->cur_doc->name);
+    if (err) {
+        if (verbose) sc_error("File \"%s\" could not be saved: %s", fname, strerror(err));
+        return -1;
     }
+
+    if (! pid && verbose) sc_info("File \"%s\" written", fname);
 
     return 0;
 }
@@ -1037,13 +1094,14 @@ FILE * openfile(char *fname, int *rpid, int *rfd) {
  * \param[in] f file pointer
  * \param[in] pid
  * \param[in] rfd
- * \return none
+ * \return 0 on success; -1 if something could not be written
  */
-void closefile(FILE *f, int pid, int rfd) {
+int closefile(FILE *f, int pid, int rfd) {
     int temp;
+    int err = ferror(f);
     wint_t wi;
 
-    (void) fclose(f);
+    if (fclose(f) != 0) err = 1;
     if (pid) {
         while (pid != wait(&temp)) //;
         if (rfd==0) {
@@ -1067,7 +1125,9 @@ void closefile(FILE *f, int pid, int rfd) {
     if (brokenpipe) {
         sc_error("Broken pipe");
         brokenpipe = FALSE;
+        err = 1;
     }
+    return err ? -1 : 0;
 }
 
 
@@ -1478,14 +1538,14 @@ void do_export(int r0, int c0, int rn, int cn) {
  * \param[in] c0
  * \param[in] rn
  * \param[in] cn
- * \return none
+ * \return 0 on success; -1 on error
  */
-void export_markdown(char * fname, int r0, int c0, int rn, int cn) {
+int export_markdown(char * fname, int r0, int c0, int rn, int cn) {
     struct roman * roman = session->cur_doc;
     FILE * f;
     int row, col;
     register struct ent ** pp;
-    int pid;
+    int pid = 0;
     wchar_t out[FBUFLEN] = L"";
 
     if (fname == NULL)
@@ -1494,7 +1554,7 @@ void export_markdown(char * fname, int r0, int c0, int rn, int cn) {
         sc_info("Writing file \"%s\"...", fname);
         if ((f = openfile(fname, &pid, NULL)) == (FILE *)0) {
             sc_error ("Can't create file \"%s\"", fname);
-            return;
+            return -1;
         }
     }
 
@@ -1617,11 +1677,15 @@ void export_markdown(char * fname, int r0, int c0, int rn, int cn) {
     }
 
     if (fname != NULL) {
-        closefile(f, pid, 0);
+        if (closefile(f, pid, 0) != 0) {
+            sc_error("File \"%s\" could not be saved", fname);
+            return -1;
+        }
         if (! pid) {
             sc_info("File \"%s\" written", fname);
         }
     }
+    return 0;
 }
 
 
@@ -1862,15 +1926,15 @@ void unspecial(FILE * f, char * str, int delim) {
  * \param[in] rn
  * \param[in] cn
  * \param[in] verbose
- * \return none
+ * \return 0 on success; -1 on error
  */
-void export_delim(char * fname, char coldelim, int r0, int c0, int rn, int cn, int verbose) {
+int export_delim(char * fname, char coldelim, int r0, int c0, int rn, int cn, int verbose) {
     struct roman * roman = session->cur_doc;
     struct sheet * sh = roman->cur_sh;
     FILE * f;
     int row, col;
     struct ent ** pp;
-    int pid;
+    int pid = 0;
 
     // to prevent empty lines at the end of the file
     struct ent * ent = go_end(sh);
@@ -1885,7 +1949,7 @@ void export_delim(char * fname, char coldelim, int r0, int c0, int rn, int cn, i
     else {
         if ((f = openfile(fname, &pid, NULL)) == (FILE *)0) {
             if (verbose) sc_error ("Can't create file \"%s\"", fname);
-            return;
+            return -1;
         }
     }
 
@@ -1924,12 +1988,15 @@ void export_delim(char * fname, char coldelim, int r0, int c0, int rn, int cn, i
         }
         (void) fprintf(f,"\n");
     }
-    if (fname != NULL)
-        closefile(f, pid, 0);
+    if (fname != NULL && closefile(f, pid, 0) != 0) {
+        if (verbose) sc_error("File \"%s\" could not be saved", fname);
+        return -1;
+    }
 
     if (! pid && verbose) {
         sc_info("File \"%s\" written", fname);
     }
+    return 0;
 }
 
 

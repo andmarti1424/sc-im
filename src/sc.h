@@ -491,7 +491,7 @@ extern struct ent * lookat(struct sheet * sh, int row, int col); // return point
 extern void EvalAll();
 extern void checkbounds(struct sheet * sh, int * rowp, int * colp);
 extern void clearent(struct ent * v);
-extern void closefile(FILE * f, int pid, int rfd);
+extern int closefile(FILE * f, int pid, int rfd);
 extern void colshow_op();
 extern struct colorpair *cpairs[8];
 extern void efree(struct enode * e);
