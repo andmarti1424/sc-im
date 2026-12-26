@@ -515,6 +515,25 @@ int All_vertexs_of_edges_visited(struct edgeTag * e, int eval_visited) {
 }
 
 
+/**
+ * \brief Add to deps a vertex and everything that depends on it, dependents first
+ * \return none
+ */
+static void collect_dependents(vertexT * v) {
+   if (v->visited) return;
+   v->visited = 1;
+
+   struct edgeTag * edges;
+   for (edges = v->back_edges; edges != NULL; edges = edges->next)
+       collect_dependents(edges->connectsTo);
+
+   deps = (struct ent_ptr *) realloc(deps, sizeof(struct ent_ptr) * (++dep_size));
+   deps[dep_size-1].vp = lookat(v->sheet, v->ent->row, v->ent->col);
+   deps[dep_size-1].sheet = v->sheet; // we should save the sheet associated with the ent as well
+   return;
+}
+
+
 /*************************************************************************************************
  * dependency functions
  *************************************************************************************************/
@@ -530,18 +549,21 @@ void ents_that_depends_on(struct sheet * sh, struct ent * ent) {
    if (graph == NULL) return;
    vertexT * v = getVertex(graph, sh, ent, 0);
    if (v == NULL || v->visited) return;
+   v->visited = 1;
 
-   struct edgeTag * edges = v->back_edges;
-   while (edges != NULL) {
-       deps = (struct ent_ptr *) realloc(deps, sizeof(struct ent_ptr) * (++dep_size));
-       deps[0].vf = dep_size; // we always keep size of list in the first position !
-       //sc_debug("sheet:%s %d %d - dependency on:%s %d %d", sh->name, ent->row, ent->col, edges->connectsTo->sheet->name, edges->connectsTo->ent->row, edges->connectsTo->ent->col);
-       deps[dep_size-1].vp = lookat(edges->connectsTo->sheet, edges->connectsTo->ent->row, edges->connectsTo->ent->col);
-       deps[dep_size-1].sheet = edges->connectsTo->sheet; // we should save the sheet associated with the ent as well
-       ents_that_depends_on(edges->connectsTo->sheet, edges->connectsTo->ent);
-       edges->connectsTo->visited = 1;
-       edges = edges->next;
+   int first = dep_size, last;
+   struct edgeTag * edges;
+   for (edges = v->back_edges; edges != NULL; edges = edges->next)
+       collect_dependents(edges->connectsTo);
+
+   // a cell was added after all of those that depend on it. reverse that, so
+   // that every cell comes after the ones it needs and can be evaluated in order
+   for (last = dep_size - 1; first < last; first++, last--) {
+       struct ent_ptr aux = deps[first];
+       deps[first] = deps[last];
+       deps[last] = aux;
    }
+   if (dep_size) deps[0].vf = dep_size; // we always keep size of list in the first position !
    return;
 }
 
