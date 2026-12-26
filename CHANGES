@@ -4,13 +4,12 @@ CHANGES FILE
 Please open a discussion on GitHub to comment on these and other feature requests.
 
 
-
 Ideas for v0.8.6
 ----------------
 
 + Add is_deleted flag on sheets that are deleted. So ents have a chance to update its references to that sheet.
 Then rebuild graph.
-+ arv should have priority over scimrc.
++ argv should have priority over scimrc.
 + rethink overlap. it shows incorrectly if text does not fit in the current LINE
 + user customizable UI header (bar)
 + modify search procedure. highlight matches
@@ -21,6 +20,8 @@ this could allow future use of registers to copy to and paste from.
 
 *********
 v0.8.6
+12/24/2026: Multiple colors in plot_line
+10/28/2026: Fix GitHub workflow
 10/27/2026: Allow disabling history file persistence at runtime
 26/08/2026: Fix segmentation fault when using LUA files (PR #1009)
 06/08/2026: Add depgraph edges for cell references inside @ext arguments (PR #1003)

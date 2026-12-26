@@ -267,6 +267,12 @@ void add_to_undolist(struct undo u) {
     ul->col_frozed = u.col_frozed;
     ul->row_unfrozed = u.row_unfrozed;
     ul->col_unfrozed = u.col_unfrozed;
+    ul->modflg_bef = u.modflg_bef;
+    ul->modflg_aft = u.modflg_aft;
+    ul->maxrow_bef = u.maxrow_bef;
+    ul->maxrow_aft = u.maxrow_aft;
+    ul->maxcol_bef = u.maxcol_bef;
+    ul->maxcol_aft = u.maxcol_aft;
 
     if (undo_list == NULL) {
         ul->p_ant = NULL;
@@ -875,6 +881,57 @@ void undo_freeze_unfreeze(int row, int col, char type, int arg) {
 
 
 /**
+ * \brief Restore maxrow and maxcol of a sheet after an undo or a redo
+ * \details The limits are never set below a cell that is still in use. Otherwise
+ * that cell would be left out when saving the file.
+ * \param[in] sh
+ * \param[in] maxrow
+ * \param[in] maxcol
+ * \return none
+ */
+static void restore_sheet_limits(struct sheet * sh, int maxrow, int maxcol) {
+    int r, c;
+    int lastrow = sh->maxrow > maxrow ? sh->maxrow : maxrow;
+    int lastcol = sh->maxcol > maxcol ? sh->maxcol : maxcol;
+    if (lastrow >= sh->maxrows) lastrow = sh->maxrows - 1;
+    if (lastcol >= sh->maxcols) lastcol = sh->maxcols - 1;
+
+    for (r = 0; r <= lastrow; r++)
+        for (c = r > maxrow ? 0 : maxcol + 1; c <= lastcol; c++) {
+            struct ent * p = sh->tbl[r][c];
+            if (p == NULL) continue;
+            if (p->label || p->expr || p->format || p->ucolor || p->trigger || p->pad || p->flags & (is_valid | is_locked)) {
+                if (r > maxrow) maxrow = r;
+                if (c > maxcol) maxcol = c;
+            }
+        }
+    sh->maxrow = maxrow;
+    sh->maxcol = maxcol;
+    return;
+}
+
+
+/**
+ * \brief Tell the undo list that the document was just saved
+ * \details The current position becomes the only one that matches the file on
+ * disk. Any other position has to be seen as a modified document.
+ * \return none
+ */
+void undo_mark_saved() {
+    struct undo * ul = undo_list;
+    if (ul == NULL) return;
+    while (ul->p_ant != NULL) ul = ul->p_ant;
+
+    int pos = 0; // number of actions applied before ul
+    for (; ul != NULL; ul = ul->p_sig, pos++) {
+        ul->modflg_bef = pos != undo_list_pos;
+        ul->modflg_aft = pos + 1 != undo_list_pos;
+    }
+    return;
+}
+
+
+/**
  * \brief Do UNDO operation
  *
  * Shift a range of an undo shift range to the original position, if any,
@@ -1101,9 +1158,8 @@ void do_undo() {
     //roman->modflg = mf - 1;
 
     // restore maxrow, maxcol and modflg status before the action
-    roman->modflg = undo_item.modflg_bef;
-    sh->maxrow = undo_item.maxrow_bef;
-    sh->maxcol = undo_item.maxcol_bef;
+    roman->modflg = ul->modflg_bef;
+    restore_sheet_limits(sh, ul->maxrow_bef, ul->maxcol_bef);
 
     if (undo_list->p_ant != NULL) undo_list = undo_list->p_ant;
     sc_info("Change: %d of %d", --undo_list_pos, len_undo_list());
@@ -1340,9 +1396,8 @@ void do_redo() {
     //roman->modflg = mf + 1;
 
     // restore maxrow, maxcol and modflg status before the action
-    roman->modflg = undo_item.modflg_aft;
-    sh->maxrow = undo_item.maxrow_aft;
-    sh->maxcol = undo_item.maxcol_aft;
+    roman->modflg = ul->modflg_aft;
+    restore_sheet_limits(sh, ul->maxrow_aft, ul->maxcol_aft);
 
     sc_info("Change: %d of %d", ++undo_list_pos, len_undo_list());
     return;
