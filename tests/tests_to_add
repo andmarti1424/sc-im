@@ -7,6 +7,12 @@ test5: yanking and pasting ents keeping references (Pc) - timing and memory usag
 test6: yanking and pasting ents keeping references (Pc) - with undo
 test8: delete columns and rows repeatedly with undo.
 test9: delete last alloc'ed column (ZZ) with undo.
+test11: undo in two sheets and save: rows must not be lost. unsaved changes after undo / redo.
+test12: recalculation order when a cell depends on another one by more than one path.
+test13: failed or interrupted saves must not destroy the file. ':w name' must not overwrite name.sc
+test14: import a csv whose last line is the longest one and has no newline at the end.
+test15: the autobackup of a csv file must include the first row. (needs python3)
+test16: save locked cells with an empty cell at their left, and marks in row 0.
 
 TODO:
 transpose
