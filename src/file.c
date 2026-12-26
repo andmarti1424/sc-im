@@ -2129,7 +2129,7 @@ void * do_autobackup(void *arg) {
         write_fd(f, session->cur_doc);
         fclose(f);
     } else if (! strcmp(&name[strlen(name)-8], ".csv.bak")) {
-        export_delim(namenew, get_delim("csv"), 1, 0, sh->maxrow, sh->maxcol, 0);
+        export_delim(namenew, get_delim("csv"), 0, 0, sh->maxrow, sh->maxcol, 0);
 #ifdef XLSX_EXPORT
     } else if (! strcmp(&name[strlen(name)-9], ".xlsx.bak")) {
         export_delim(namenew, ',', 0, 0, sh->maxrow, sh->maxcol, 0);
