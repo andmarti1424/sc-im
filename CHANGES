@@ -20,6 +20,14 @@ this could allow future use of registers to copy to and paste from.
 
 *********
 v0.8.6
+12/26/2026: Fix undo/redo restoring the wrong sheet limits and modified flag, which could lose rows when saving.
+            Fix stale values when a cell depends on another one by more than one path.
+            Make file saving safe: a crash or write error no longer destroys the existing .sc file, failed saves are reported, and ":w name" does not overwrite name.sc without "!".
+            Fix csv import splitting the last line when it is the longest one and has no newline at the end.
+            Fix autobackup of csv files leaving out the first row.
+            Fix locked cells next to an empty cell, and marks in row 0, not being saved.
+            Fix memory leak of command and insert histories when using EXECUTE more than once.
+            Added tests 11 to 16 for undo, recalculation, saving, csv and locks/marks.
 12/24/2026: Multiple colors in plot_line
 10/28/2026: Fix GitHub workflow
 10/27/2026: Allow disabling history file persistence at runtime
