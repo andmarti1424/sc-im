@@ -1158,12 +1158,16 @@ command:
                                      inputline[0]=L'\0';
 
                                      #ifdef HISTORY_FILE
-                                            commandline_history = (struct history *) create_history(':');
-                                            load_history(commandline_history, ':'); // load the command history file
+                                            if (commandline_history == NULL) { // keep the one already loaded, if any
+                                                commandline_history = (struct history *) create_history(':');
+                                                load_history(commandline_history, ':'); // load the command history file
+                                            }
                                      #endif
                                      #ifdef INS_HISTORY_FILE
-                                            insert_history = (struct history *) create_history('=');
-                                            load_history(insert_history, '='); // load the insert history file
+                                            if (insert_history == NULL) { // keep the one already loaded, if any
+                                                insert_history = (struct history *) create_history('=');
+                                                load_history(insert_history, '='); // load the insert history file
+                                            }
                                      #endif
 
                                      (void) swprintf(inputline, BUFFERSIZE, L"%s", $2);
