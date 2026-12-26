@@ -2023,6 +2023,7 @@ int max_length(FILE * f) {
         }
         c = fgetc(f);
     }
+    if (count > max) max = count; // last line may not end with a newline
     return max + 1;
 }
 
