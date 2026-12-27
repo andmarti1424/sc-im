@@ -19,6 +19,15 @@ this could allow future use of registers to copy to and paste from.
 v0.8.6
 
 12/27/2026:
+            Fix sort: empty cells took the content of other rows, and hidden rows could be lost.
+            sort adjusts the relative references of the formulas that are moved.
+            Fix subtotal: crash if the last row has no group, group by numbers, and replace subtotals when grouping by the last column (issue 813).
+            subtotal is undone and redone as just one change.
+            Added test31 and test32.
+
+            sj and sl do not modify ranges that are wider or higher than the cells that are shifted.
+            Added test30.
+
             References to cells deleted with dr, dc, sk or sh are now replaced by @ref. Before, they silently referred to other cell.
             Fix ranges when their first row or column is deleted. If the entire range is deleted, it is replaced by @ref.
             Cells that depend on a cell with @ref show REF too.
