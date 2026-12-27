@@ -54,6 +54,8 @@
 #include <errno.h>
 #include <ctype.h>   // for isdigit
 #include <stdlib.h>  // for atoi
+#include <math.h>    // for floor, rint, fabs
+#include <time.h>
 
 #include "../macros.h"
 #include "../sc.h"
@@ -71,6 +73,51 @@
 #include "xlsx.h"
 
 extern struct session * session;
+
+#define XLSX_EPOCH 25569 // serial number of 01/01/1970 in a spreadsheet
+
+/**
+ * \brief Offset between local time and UTC, in seconds, at a given moment
+ * \details It depends on the moment because of daylight saving time.
+ * \param[in] t seconds since epoch
+ * \return offset in seconds
+ */
+static long local_offset_at(time_t t) {
+    struct tm l, g;
+    if (localtime_r(&t, &l) == NULL || gmtime_r(&t, &g) == NULL) return 0;
+
+    // local time and UTC are never more than one day apart
+    int days = l.tm_yday - g.tm_yday;
+    if (l.tm_year != g.tm_year) days = l.tm_year > g.tm_year ? 1 : -1;
+    return ((days * 24L + l.tm_hour - g.tm_hour) * 60 + l.tm_min - g.tm_min) * 60 + l.tm_sec - g.tm_sec;
+}
+
+/**
+ * \brief Offset to use for a moment, taking into account the tm_gmtoff setting
+ * \details tm_gmtoff has the current offset of the system, unless the user set
+ * another one. In that case, the one of the user is used for every date.
+ * \param[in] t seconds since epoch
+ * \return offset in seconds
+ */
+static long xlsx_offset_at(time_t t) {
+    long conf = get_conf_int("tm_gmtoff");
+    return conf == local_offset_at(time(NULL)) ? local_offset_at(t) : conf;
+}
+
+/**
+ * \brief Convert a local date and time to seconds since epoch
+ * \param[in] local seconds from 01/01/1970 00:00 local time
+ * \return seconds since epoch
+ */
+static double xlsx_local_to_epoch(double local) {
+    double a = local - xlsx_offset_at((time_t) floor(local));
+    double b = local - xlsx_offset_at((time_t) floor(a));
+
+    if (fabs(b + xlsx_offset_at((time_t) floor(b)) - local) < 0.5) return b;
+    // the clock was moved forward and that time did not exist (it can be the
+    // midnight of a date). use the later one, so we do not go to the previous day
+    return a > b ? a : b;
+}
 
 /**
  * \brief TODO Document get_xlsx_string()
@@ -274,7 +321,7 @@ void get_sheet_data(xmlDocPtr doc, xmlDocPtr doc_strings, xmlDocPtr doc_styles) 
                 (i_fmtid > 13 && i_fmtid < 18)) {
                     long l = strtol((char *) child_node->xmlChildrenNode->xmlChildrenNode->content, (char **) NULL, 10);
 
-                    swprintf(line_interp, FBUFLEN, L"let %s%d=%.15ld", coltoa(c), r, (l - 25569) * 86400 - get_conf_int("tm_gmtoff"));
+                    swprintf(line_interp, FBUFLEN, L"let %s%d=%.0f", coltoa(c), r, xlsx_local_to_epoch((l - XLSX_EPOCH) * 86400.0));
                     send_to_interp(line_interp);
                     struct ent * n = lookat(sh, r, c);
                     n->format = 0;
@@ -289,7 +336,7 @@ void get_sheet_data(xmlDocPtr doc, xmlDocPtr doc_strings, xmlDocPtr doc_styles) 
                 && (i_fmtid > 17 && i_fmtid < 22)
                 ) {
                     double l = atof((char *) child_node->xmlChildrenNode->xmlChildrenNode->content);
-                    swprintf(line_interp, FBUFLEN, L"let %s%d=%.15f", coltoa(c), r, (l - get_conf_int("tm_gmtoff") * 1.0 / 60 / 60 / 24) * 86400);
+                    swprintf(line_interp, FBUFLEN, L"let %s%d=%.15f", coltoa(c), r, xlsx_local_to_epoch(rint(l * 86400 * 1000) / 1000)); // to ms, or 04:04:04 could end as 04:04:03
                     send_to_interp(line_interp);
                     struct ent * n = lookat(sh, r, c);
                     n->format = 0;
@@ -698,7 +745,7 @@ int export_xlsx(char * filename) {
                         strcpy(sc_format, st);
                         free(st);
                         format_set_num_format(format, sc_format);
-                        worksheet_write_number(worksheet, row-1, col, (((*pp)->v + get_conf_int("tm_gmtoff")) / 86400 + 25569) , format);
+                        worksheet_write_number(worksheet, row-1, col, ((*pp)->v + xlsx_offset_at((time_t) floor((*pp)->v))) / 86400 + XLSX_EPOCH, format);
 
                         // formula
                     } else if ((*pp) && (*pp)->expr && get_conf_int("xlsx_readformulas"))  {
