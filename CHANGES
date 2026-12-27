@@ -19,6 +19,10 @@ this could allow future use of registers to copy to and paste from.
 v0.8.6
 
 12/27/2026:
+            Fix @fmt, @chr, @replace and @sval: they were not updated when a cell used in their arguments changed.
+            Fix crash of @fmt with an invalid format, and of @replace with an empty cell. Fix memory leak in @chr.
+            Added test35.
+
             Fix @stindex: it used the current sheet instead of the one of the range, it was not recalculated, and crash with a wrong index (issue 968).
             Fix string formulas that were not updated if the cell they refer to was empty when loading the file.
             Fix @substr, @index, @lookup, @vlookup and @hlookup: they were not updated when a cell used in their arguments changed.
