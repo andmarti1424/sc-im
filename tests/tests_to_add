@@ -18,6 +18,7 @@ test18: dates in xls import, in several time zones. numbers with a custom format
 test19: formulas in xlsx import. (needs xlsx support compiled in)
 test20: paste transposed (Pt): positions, empty cells, contents, dependents, undo / redo, locked cells, sheets and keyboard. (needs python3)
 test21: copy to clipboard (ccopy), and other commands that add a range (issue 996). See in the test how to build sc-im to detect the error. (needs python3)
+test22: delete a sheet that is used by other sheets, by undo, by a search or by what was yanked (issue 937). (needs python3)
 
 TODO:
 transpose
