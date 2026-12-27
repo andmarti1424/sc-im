@@ -22,9 +22,14 @@ this could allow future use of registers to copy to and paste from.
 v0.8.6
 
 12/27/2026:
+            Fix crash (buffer overflow detected) in ccopy, sort, fill and other commands that use a range, when built with _FORTIFY_SOURCE. Issue #996.
+            Added test 21 for ccopy and other commands with ranges.
+            Build with _FORTIFY_SOURCE in GitHub workflow.
+
             Fix transposed paste (Pt): it deleted other cells, did not update the cells that depend on the pasted ones, and could be stopped by unrelated locked cells.
             Pt also works with rows and columns yanked with yr and yc.
             Added test 20 for transposed paste.
+
             Fix dates shifted by one day in xlsx import and export (PR #1021).
             NOTE: dates imported from xlsx with previous versions are saved one day ahead in .sc files, and xlsx files exported by them have dates one day behind.
             Fix xlsx dates and times shifted by daylight saving time.
