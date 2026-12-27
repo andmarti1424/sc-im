@@ -19,6 +19,13 @@ this could allow future use of registers to copy to and paste from.
 v0.8.6
 
 12/27/2026:
+            References to cells deleted with dr, dc, sk or sh are now replaced by @ref. Before, they silently referred to other cell.
+            Fix ranges when their first row or column is deleted. If the entire range is deleted, it is replaced by @ref.
+            Cells that depend on a cell with @ref show REF too.
+            Fix SHIFT command: it did nothing in scripts, and had a buffer overflow.
+            Added test29.
+            Added section about references in formulas to the help.
+
             Fix undo and redo of commands that delete, insert or shift cells: some formulas were modified or lost.
             Fix values not updated after those commands, and after redo.
             Fix ranges of other sheets when just the first cell has the name of the sheet (issues 850 and 965).
