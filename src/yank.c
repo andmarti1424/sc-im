@@ -344,7 +344,7 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
         }
     }
     // its really needed to save deps of yanked ents?
-    ents_that_depends_on_list(yl, diffr, diffc, type_paste == YANK_TRANSPOSE);
+    ents_that_depends_on_list(sh, yl, diffr, diffc, type_paste == YANK_TRANSPOSE);
 
 #ifdef UNDO
     // ask for memory to save the entire yanklist (and its dependencies) in the undo struct

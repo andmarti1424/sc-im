@@ -370,6 +370,16 @@ void copyent(struct ent * n, struct sheet * sh_p, struct ent * p, int dr, int dc
     if (p->flags & is_deleted)
         n->flags |= is_deleted;
 
+    // when copying values or formulas over a cell that already has something,
+    // its previous content has to be removed
+    if ((special == 'c' || special == 'v') && n != p) {
+        if (n->expr) efree(n->expr);
+        n->expr = NULL;
+        if (n->label) scxfree(n->label);
+        n->label = NULL;
+        n->v = (double) 0;
+    }
+
     if (special != 'f') {
         n->flags = may_sync;
         if (p->flags & is_valid) {
@@ -406,8 +416,10 @@ void copyent(struct ent * n, struct sheet * sh_p, struct ent * p, int dr, int dc
         if (n->format) scxfree(n->format);
             n->format = scxmalloc((unsigned) (strlen(p->format) + 1));
         (void) strcpy(n->format, p->format);
-    } else if (special != 'v' && special != 'f')
+    } else if (special != 'v' && special != 'f') {
+        if (n->format) scxfree(n->format);
         n->format = NULL;
+    }
 
     if (special != 'v') {
         n->pad = p->pad;

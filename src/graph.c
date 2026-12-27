@@ -649,6 +649,7 @@ void ents_that_depends_on_range(struct sheet * sh, int r1, int c1, int r2, int c
  * have a difference on rows and columns on which the cells are pasted
  * we take care of it with deltar and deltac
  *
+ * \param[in] sh sheet where the ents are pasted, that can be other than the one they were yanked from
  * \param[in] struct ent * (e_ori)
  * \param[in] deltar
  * \param[in] deltac
@@ -656,7 +657,7 @@ void ents_that_depends_on_range(struct sheet * sh, int r1, int c1, int r2, int c
  *
  * \return none
  */
-void ents_that_depends_on_list(struct ent_ptr * e_ori, int deltar,  int deltac, int transpose) {
+void ents_that_depends_on_list(struct sheet * sh, struct ent_ptr * e_ori, int deltar,  int deltac, int transpose) {
     struct ent_ptr * e = e_ori;
     struct ent * p;
     if (graph == NULL || e == NULL) return;
@@ -666,13 +667,10 @@ void ents_that_depends_on_list(struct ent_ptr * e_ori, int deltar,  int deltac, 
     dep_size = 0;
 
     while (e != NULL) {
-        struct sheet * sh = e->sheet;
-        // update sheet to current sheet if is null (a sheet was deleted)
-        if (sh == NULL) sh = session->cur_doc->cur_sh;
-        if (transpose)
-            p = *ATBL(sh, sh->tbl, e->vp->col+deltar, e->vp->row+deltac);
-        else
-            p = *ATBL(sh, sh->tbl, e->vp->row+deltar, e->vp->col+deltac);
+        int r = (transpose ? e->vp->col : e->vp->row) + deltar;
+        int c = (transpose ? e->vp->row : e->vp->col) + deltac;
+        checkbounds(sh, &r, &c); // this sheet might be smaller than the one of the yanked ents
+        p = *ATBL(sh, sh->tbl, r, c);
         if (p != NULL) {
             markAllVerticesNotVisited(0);
             ents_that_depends_on(sh, p);
