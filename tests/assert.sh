@@ -207,3 +207,21 @@ _assert_cleanup() {
     [[ $status -eq 0 && -z $CONTINUE ]] && exit $tests_suite_status
 }
 trap _assert_cleanup EXIT
+
+# Tests filter the output of sc-im, so an error of valgrind itself would be hidden
+# and seen as if sc-im had failed. Check that valgrind works before running them.
+_assert_valgrind() {
+    local output
+    [[ -z "$DISCOVERONLY" ]] || return 0
+    output="$(valgrind -q true 2>&1)" && return 0
+    {
+        echo "ERROR: valgrind does not work, so the tests cannot run. It says:"
+        echo
+        echo "$output"
+        echo
+        echo "If it asks for the debug info of glibc (ie: in Arch Linux), try:"
+        echo '  export DEBUGINFOD_URLS="https://debuginfod.archlinux.org"'
+    } >&2
+    exit 1
+}
+_assert_valgrind
