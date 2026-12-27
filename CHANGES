@@ -6,9 +6,6 @@ Please open a discussion on GitHub to comment on these and other feature request
 
 Ideas for v0.8.6
 ----------------
-
-+ Add is_deleted flag on sheets that are deleted. So ents have a chance to update its references to that sheet.
-Then rebuild graph.
 + argv should have priority over scimrc.
 + rethink overlap. it shows incorrectly if text does not fit in the current LINE
 + user customizable UI header (bar)
@@ -22,6 +19,12 @@ this could allow future use of registers to copy to and paste from.
 v0.8.6
 
 12/27/2026:
+            Fix crash after deleting a sheet used by formulas of other sheets, undo or yanked cells. Those references are now replaced by @ref (issue 937).
+            :delsheet does not delete a sheet if formulas of other sheets refer to it, and shows how many there are. Added :delsheet! to force it.
+            Fix Pc and Pv over cells that already had a formula or a text: the previous content was kept, and could reappear after redo.
+            Fix paste from another sheet not updating the cells that depend on the destination.
+            Added test10, test22, test23 and test24.
+
             Fix crash (buffer overflow detected) in ccopy, sort, fill and other commands that use a range, when built with _FORTIFY_SOURCE. Issue #996.
             Added test 21 for ccopy and other commands with ranges.
             Build with _FORTIFY_SOURCE in GitHub workflow.
