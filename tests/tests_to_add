@@ -22,3 +22,5 @@ test21: copy to clipboard (ccopy), and other commands that add a range (issue 99
 test22: delete a sheet that is used by other sheets, by undo, by a search or by what was yanked (issue 937). (needs python3)
 test23: delsheet warns when formulas of other sheets refer to the sheet. delsheet! deletes it anyway. (needs python3)
 test24: paste formulas (Pc) and values (Pv) over cells that already have something, with undo and redo. also from other sheet. (needs python3)
+test25: a new change after some undo must not remove from the list the changes that were not undone. (needs python3)
+test26: false circular references, and cells not updated, after a formula is replaced. (needs python3)
