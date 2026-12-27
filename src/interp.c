@@ -2065,6 +2065,55 @@ void remove_range_refs(struct enode * e, struct sheet * sh, int r1, int c1, int 
 
 
 /**
+ * \brief Keep in their place the ranges that are wider than the cells that were shifted
+ * \details It has to be called after the cells were shifted down or right. The ends
+ * of a range follow their cells, but if just one of them was in what was
+ * shifted, the range would include other cells.
+ * \param[in] e expression
+ * \param[in] sh sheet of the cells that were shifted
+ * \param[in] r1 cells that were inserted
+ * \param[in] c1
+ * \param[in] r2
+ * \param[in] c2
+ * \param[in] down set if the cells were shifted down. If not, to the right
+ * \return none
+ */
+void keep_wide_ranges(struct enode * e, struct sheet * sh, int r1, int c1, int r2, int c2, int down) {
+    if (e == NULL) return;
+
+    switch (e->op) {
+        case O_CONST:
+        case O_SCONST:
+        case O_VAR:
+        case ERR_:
+        case REF_:
+            return;
+    }
+
+    if (e->op & REDUCE) {
+        struct ent_ptr * left = &(e->e.r.left), * right = &(e->e.r.right);
+        if (left->sheet != sh || left->vf & GET_ENT || right->vf & GET_ENT) return;
+
+        struct ent * l = left->vp, * r = right->vp;
+        if (down) {
+            int l_in = l->col >= c1 && l->col <= c2, r_in = r->col >= c1 && r->col <= c2;
+            if (l_in && ! r_in && l->row > r2) left->vp = lookat(sh, l->row - (r2 - r1 + 1), l->col);
+            if (r_in && ! l_in && r->row > r2) right->vp = lookat(sh, r->row - (r2 - r1 + 1), r->col);
+        } else {
+            int l_in = l->row >= r1 && l->row <= r2, r_in = r->row >= r1 && r->row <= r2;
+            if (l_in && ! r_in && l->col > c2) left->vp = lookat(sh, l->row, l->col - (c2 - c1 + 1));
+            if (r_in && ! l_in && r->col > c2) right->vp = lookat(sh, r->row, r->col - (c2 - c1 + 1));
+        }
+        return;
+    }
+
+    keep_wide_ranges(e->e.o.left, sh, r1, c1, r2, c2, down);
+    keep_wide_ranges(e->e.o.right, sh, r1, c1, r2, c2, down);
+    return;
+}
+
+
+/**
  * \brief Forget the sheet of the last search if it is about to be deleted
  * \details What was searched is kept, so n and N can repeat it in other sheet
  * \param[in] sh sheet to be deleted

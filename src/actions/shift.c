@@ -95,9 +95,17 @@ void shift(struct sheet * sh, int r, int c, int rf, int cf, wchar_t type) {
         case L'j':
             fix_marks(sh,  (rf - r + 1) * cmd_multiplier, 0, r, sh->maxrow, c, cf);
 #ifdef UNDO
+            // the formulas that refer to what is shifted are saved, since some ranges might be fixed
+            ents_that_depends_on_range(sh, 0, 0, -1, -1); // just to start with an empty list
+            ents_that_refer_to_range(sh, r, c, sh->maxrow, cf);
+            copy_to_undostruct(sh, 0, 0, -1, -1, UNDO_DEL, HANDLE_DEPS, NULL);
             save_undo_range_shift(cmd_multiplier, 0, r, c, rf + (rf-r+1) * (cmd_multiplier - 1), cf);
 #endif
             while (ic--) shift_range(sh, ic, 0, r, c, rf, cf);
+            fix_refs_to_shifted(sh, r, c, rf + (rf-r+1) * (cmd_multiplier - 1), cf, 1);
+#ifdef UNDO
+            copy_to_undostruct(sh, 0, 0, -1, -1, UNDO_ADD, HANDLE_DEPS, NULL);
+#endif
             break;
 
         case L'k':
@@ -142,9 +150,17 @@ void shift(struct sheet * sh, int r, int c, int rf, int cf, wchar_t type) {
         case L'l':
             fix_marks(sh, 0,  (cf - c + 1) * cmd_multiplier, r, rf, c, sh->maxcol);
 #ifdef UNDO
+            // the formulas that refer to what is shifted are saved, since some ranges might be fixed
+            ents_that_depends_on_range(sh, 0, 0, -1, -1); // just to start with an empty list
+            ents_that_refer_to_range(sh, r, c, rf, sh->maxcol);
+            copy_to_undostruct(sh, 0, 0, -1, -1, UNDO_DEL, HANDLE_DEPS, NULL);
             save_undo_range_shift(0, cmd_multiplier, r, c, rf, cf + (cf-c+1) * (cmd_multiplier - 1));
 #endif
             while (ic--) shift_range(sh, 0, ic, r, c, rf, cf);
+            fix_refs_to_shifted(sh, r, c, rf, cf + (cf-c+1) * (cmd_multiplier - 1), 0);
+#ifdef UNDO
+            copy_to_undostruct(sh, 0, 0, -1, -1, UNDO_ADD, HANDLE_DEPS, NULL);
+#endif
             break;
     }
 #ifdef UNDO

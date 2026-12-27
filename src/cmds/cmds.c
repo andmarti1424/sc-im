@@ -235,6 +235,29 @@ void fix_refs_to_deleted(struct sheet * sh, int r1, int c1, int r2, int c2, int 
 
 
 /**
+ * \brief Fix the ranges of all the sheets after shifting cells down or right
+ * \param[in] sh sheet of the cells that were shifted
+ * \param[in] r1 cells that were inserted
+ * \param[in] c1
+ * \param[in] r2
+ * \param[in] c2
+ * \param[in] down set if the cells were shifted down. If not, to the right
+ * \return none
+ */
+void fix_refs_to_shifted(struct sheet * sh, int r1, int c1, int r2, int c2, int down) {
+    int r, c;
+    struct sheet * s;
+    for (s = session->cur_doc->first_sh; s != NULL; s = s->next)
+        for (r = 0; r <= s->maxrow; r++)
+            for (c = 0; c <= s->maxcol; c++) {
+                struct ent * p = *ATBL(s, s->tbl, r, c);
+                if (p != NULL && p->expr != NULL) keep_wide_ranges(p->expr, sh, r1, c1, r2, c2, down);
+            }
+    return;
+}
+
+
+/**
  * \brief deletecol()
  *
  * \param[in] struct sheet * sh

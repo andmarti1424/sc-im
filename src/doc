@@ -1239,10 +1239,6 @@ Commands for handling cell content:
                       @sum(A2:A4)     @sum(A2:A3)
                       @sum(A2:C2)     @ref
 
-    With sk and sh, if a range is wider or higher than the cells that are
-    shifted, it remains in the same place: after sk, @sum(A2:B4) does not
-    change.
-
  Commands that insert cells: ir, ic, or, oc, sj and sl. Also yr or yc, and p
     The references follow the cells that are moved. A range is extended if the
     new cells are inside of it, but not if they are added after its last cell.
@@ -1254,8 +1250,9 @@ Commands for handling cell content:
                       @sum(A0:A4)     @sum(A0:A5)
                       @sum(A2:A4)     @sum(A3:A5)
 
-    With sj and sl, just the ends of a range that are in the cells that are
-    shifted are moved: after sj, @sum(A2:B4) is @sum(A3:B4).
+ Ranges with sk, sh, sj and sl
+    If a range is wider or higher than the cells that are shifted, it remains in
+    the same place: after any of them, @sum(A2:B4) and @sum(A2:C5) do not change.
 
  Commands that change the content: x, dd, and entering a new value
     The references are not modified. To delete a cell without getting @ref in

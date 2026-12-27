@@ -75,6 +75,7 @@ int constant(struct enode * e);
 void efree(struct enode * e);
 int refers_to_range(struct enode * e, struct sheet * sh, int r1, int c1, int r2, int c2);
 int refers_to_sheet(struct enode * e, struct sheet * sh);
+void keep_wide_ranges(struct enode * e, struct sheet * sh, int r1, int c1, int r2, int c2, int down);
 void remove_range_refs(struct enode * e, struct sheet * sh, int r1, int c1, int r2, int c2, int up);
 void remove_sheet_refs(struct enode * e, struct sheet * sh);
 void clean_search_by_sheet(struct sheet * sh);
