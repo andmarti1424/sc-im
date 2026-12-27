@@ -838,44 +838,15 @@ command:
                                    }
                                  }
     |    S_DELSHEET STRING       {
-                                   struct roman * roman = session->cur_doc;
-                                   struct sheet * sh;
-                                   if ((sh = search_sheet(roman, $2)) == NULL ) {
-                                       sc_info("No sheet exists with that name");
-                                       scxfree($2);
-                                   } else if (roman->cur_sh == sh && sh->next == NULL && sh->prev == NULL) {
-                                       sc_info("Cannot delete the only sheet of document");
-                                       scxfree($2);
-                                   } else {
-                                       if (roman->cur_sh == sh && sh->next != NULL)
-                                           roman->cur_sh = sh->next;
-                                       else if (roman->cur_sh == sh)
-                                           roman->cur_sh = sh->prev;
-                                       delete_sheet(roman, sh, 0);
-                                       sh = NULL;
-                                       roman->modflg++;
-                                       scxfree($2);
-                                       chg_mode('.');
-                                       ui_update(TRUE);
-                                   }
+                                   delsheet(session->cur_doc, $2, 0);
+                                   scxfree($2);
                                  }
-    |    S_DELSHEET              {
-                                   struct roman * roman = session->cur_doc;
-                                   struct sheet * sh = roman->cur_sh;
-                                   if (sh->next == NULL && sh->prev == NULL) {
-                                       sc_info("Cannot delete the only sheet of document");
-                                   } else {
-                                       if (roman->cur_sh == sh && sh->next != NULL)
-                                           roman->cur_sh = sh->next;
-                                       else if (roman->cur_sh == sh)
-                                           roman->cur_sh = sh->prev;
-                                       delete_sheet(roman, sh, 0);
-                                       sh = NULL;
-                                       roman->modflg++;
-                                       chg_mode('.');
-                                       ui_update(TRUE);
-                                   }
+    |    S_DELSHEET              { delsheet(session->cur_doc, NULL, 0); }
+    |    S_DELSHEET '!' STRING   {
+                                   delsheet(session->cur_doc, $3, 1);
+                                   scxfree($3);
                                  }
+    |    S_DELSHEET '!'          { delsheet(session->cur_doc, NULL, 1); }
     |    S_NEXTSHEET             {
                                    struct roman * roman = session->cur_doc;
                                    if (roman->cur_sh->next != NULL) {

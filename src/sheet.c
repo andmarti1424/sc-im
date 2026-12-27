@@ -52,6 +52,9 @@
 #include "graph.h"
 #include "interp.h"
 #include "cmds/cmds.h"
+#include "macros.h"
+#include "conf.h"
+#include "tui.h"
 #ifdef UNDO
 #include "undo.h"
 #endif
@@ -180,6 +183,72 @@ void delete_doc(struct session * session, struct roman * doc) {
     free(doc);
     return;
 }
+
+/**
+ * \brief Count the cells of other sheets with formulas that refer to a sheet
+ * \param[in] roman
+ * \param[in] sh
+ * \param[out] first_sh sheet of the first one of those cells
+ * \param[out] first first one of those cells
+ * \return number of cells
+ */
+static int count_sheet_refs(struct roman * roman, struct sheet * sh, struct sheet ** first_sh, struct ent ** first) {
+    int count = 0;
+    struct sheet * other;
+    for (other = roman->first_sh; other != NULL; other = other->next) {
+        if (other == sh) continue;
+        int r, c;
+        for (r = 0; r <= other->maxrow; r++)
+            for (c = 0; c <= other->maxcol; c++) {
+                struct ent * p = *ATBL(other, other->tbl, r, c);
+                if (p == NULL || ! refers_to_sheet(p->expr, sh)) continue;
+                if (count++ == 0) {
+                    *first_sh = other;
+                    *first = p;
+                }
+            }
+    }
+    return count;
+}
+
+
+/**
+ * \brief delsheet command
+ * \details If there are formulas in other sheets that refer to the sheet,
+ * it is deleted only when force is set, since that cannot be undone.
+ * \param[in] roman
+ * \param[in] name of the sheet to delete. NULL for the current one
+ * \param[in] force
+ * \return none
+ */
+void delsheet(struct roman * roman, char * name, int force) {
+    struct sheet * sh = name == NULL ? roman->cur_sh : search_sheet(roman, name);
+    struct sheet * first_sh;
+    struct ent * first;
+    int count;
+
+    if (sh == NULL) {
+        sc_info("No sheet exists with that name");
+        return;
+    }
+    if (sh->next == NULL && sh->prev == NULL) {
+        sc_info("Cannot delete the only sheet of document");
+        return;
+    }
+    if (! force && (count = count_sheet_refs(roman, sh, &first_sh, &first)) > 0) {
+        sc_error("Sheet is used by %d cell%s of other sheets. First one: {\"%.40s\"}!%s%d. Use '!' to force",
+            count, count == 1 ? "" : "s", first_sh->name, coltoa(first->col), first->row);
+        return;
+    }
+
+    if (roman->cur_sh == sh) roman->cur_sh = sh->next != NULL ? sh->next : sh->prev;
+    delete_sheet(roman, sh, 0);
+    roman->modflg++;
+    chg_mode('.');
+    ui_update(TRUE);
+    return;
+}
+
 
 /**
  * \brief delete_sheet()

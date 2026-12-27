@@ -559,9 +559,17 @@ Commands for handling cell content:
 
      :delsheet "{name}"
                  deletes the sheet named {name}.
+                 If there are formulas in other sheets that refer to it, the
+                 sheet is not deleted, and a message shows how many there are.
 
      :delsheet
-                 deletes the current sheet.
+                 deletes the current sheet. Same as above.
+
+     :delsheet! "{name}"
+     :delsheet!
+                 deletes the sheet, even if there are formulas in other sheets
+                 that refer to it. Those references are replaced by @ref.
+                 This cannot be undone.
 
      :renamesheet "{name}"
                  rename the current sheet to {name}.

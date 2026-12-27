@@ -1856,6 +1856,34 @@ void efree(struct enode * e) {
 
 
 /**
+ * \brief Check if an expression has a reference to a sheet
+ * \param[in] e expression
+ * \param[in] sh sheet
+ * \return 1 if there is any reference. 0 otherwise
+ */
+int refers_to_sheet(struct enode * e, struct sheet * sh) {
+    if (e == NULL) return 0;
+
+    switch (e->op) {
+        case O_CONST:
+        case O_SCONST:
+        case ERR_:
+        case REF_:
+            return 0;
+        case O_VAR:
+            return e->e.v.sheet == sh || (e->e.v.vf & GET_ENT && refers_to_sheet(e->e.v.expr, sh));
+    }
+
+    if (e->op & REDUCE)
+        return e->e.r.left.sheet == sh || e->e.r.right.sheet == sh ||
+               (e->e.r.left.vf & GET_ENT && refers_to_sheet(e->e.r.left.expr, sh)) ||
+               (e->e.r.right.vf & GET_ENT && refers_to_sheet(e->e.r.right.expr, sh));
+
+    return refers_to_sheet(e->e.o.left, sh) || refers_to_sheet(e->e.o.right, sh);
+}
+
+
+/**
  * \brief Turn an expression into @ref
  * \param[in] e
  * \return none
