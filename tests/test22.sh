@@ -83,7 +83,7 @@ test_keys() {
     check_vallog curses
 }
 
-DEL='DELSHEET "Sheet2"'
+DEL='DELSHEET! "Sheet2"'
 
 ### every way of using other sheet. What refers to Sheet2 becomes @ref, and the rest is not modified
 FORMULAS='movetosheet "Sheet1"\nlet A0 = @ref\nlet B0 = {"Sheet3"}!A0\nlet C0 = 3\nlet D0 = A0+1\nlet A1 = @ref*2+C0\nlet B1 = @sum({"Sheet3"}!A0:A1)\nlet C1 = 4\nlet A2 = @ref\nlet B2 = C0*2\nlet A3 = @ref+C0\nleftstring B3 = {"Sheet3"}!B0\nlet A4 = @if(C0>0,@ref,C0)\nlet B4 = @sum(C0:C1)\nleftstring A5 = @ref\nleftstring A6 = @ref#"x"\nlet A8 = @ref\nlet A9 = -(@ref-@ref)\nlet A10 = @ref'
@@ -108,12 +108,12 @@ test_output ${NAME}.sc "$DEL\nLET A0=20\nRECALC\nGETNUM A0\nGETNUM D0" "20\n21"
 test_output ${NAME}.sc "$DEL\nNEWSHEET \"Sheet2\"\nLET A0 = 99\nMOVETOSHEET \"Sheet1\"\nRECALC\nGETEXP A0\nLET A0={\"Sheet2\"}!A0\nRECALC\nGETNUM A0" "@ref\n99"
 
 ### delete the other one, both, the current one, and those that cannot be deleted
-test_output ${NAME}.sc "DELSHEET \"Sheet3\"\nGETNUM A0:A3\nGETEXP B0:B2" "1\n5\n6\n9\n@ref\n@ref\nC0*2"
-test_output ${NAME}.sc "$DEL\nDELSHEET \"Sheet3\"\nGETEXP A0\nGETEXP B0:B2" "@ref\n@ref\n@ref\nC0*2"
-test_output ${NAME}.sc "MOVETOSHEET \"Sheet2\"\nDELSHEET\nMOVETOSHEET \"Sheet1\"\nGETEXP A0\nGETNUM B0" "@ref\n7"
-test_output ${NAME}.sc "DELSHEET\nMOVETOSHEET \"Sheet2\"\nGETEXP C0\nGETNUM A0" "@ref\n1"
+test_output ${NAME}.sc "DELSHEET! \"Sheet3\"\nGETNUM A0:A3\nGETEXP B0:B2" "1\n5\n6\n9\n@ref\n@ref\nC0*2"
+test_output ${NAME}.sc "$DEL\nDELSHEET! \"Sheet3\"\nGETEXP A0\nGETEXP B0:B2" "@ref\n@ref\n@ref\nC0*2"
+test_output ${NAME}.sc "MOVETOSHEET \"Sheet2\"\nDELSHEET!\nMOVETOSHEET \"Sheet1\"\nGETEXP A0\nGETNUM B0" "@ref\n7"
+test_output ${NAME}.sc "DELSHEET!\nMOVETOSHEET \"Sheet2\"\nGETEXP C0\nGETNUM A0" "@ref\n1"
 test_output ${NAME}.sc "DELSHEET \"Sheet9\"\nGETNUM A0" "No sheet exists with that name\n1"
-test_output ${NAME}.sc "$DEL\nDELSHEET \"Sheet3\"\nDELSHEET\nGETNUM C0" "Cannot delete the only sheet of document\n3"
+test_output ${NAME}.sc "$DEL\nDELSHEET! \"Sheet3\"\nDELSHEET!\nGETNUM C0" "Cannot delete the only sheet of document\n3"
 
 ### undo. Only what was done in the sheet that was deleted is lost
 IN2="MOVETOSHEET \"Sheet2\"\nLET A0=11\nMOVETOSHEET \"Sheet1\""
@@ -143,12 +143,12 @@ test_output ${NAME}.sc "YANKAREA {\"Sheet2\"}!A0:A1 \"a\"\n$DEL\n$PASTE\nGETNUM 
 AFTER="$FORMULAS\n$SHEET3"
 # when the current sheet is deleted, Sheet3 is the one that remains selected
 AFTER3="${AFTER%\\n*}"
-test_keys $'gg0:delsheet "Sheet2"\n' "$AFTER"
-test_keys $'gg0jjjjj:delsheet "Sheet2"\nkkkjjjjjj' "$AFTER"
+test_keys $'gg0:delsheet! "Sheet2"\n' "$AFTER"
+test_keys $'gg0jjjjj:delsheet! "Sheet2"\nkkkjjjjjj' "$AFTER"
 # undo
-test_keys $':movetosheet "Sheet2"\n=9\n:delsheet\nu\x12u' "$AFTER3"
+test_keys $':movetosheet "Sheet2"\n=9\n:delsheet!\nu\x12u' "$AFTER3"
 # repeat a search
-test_keys $':movetosheet "Sheet2"\n/"hello"\n:delsheet\nnNn' "$AFTER3"
+test_keys $':movetosheet "Sheet2"\n/"hello"\n:delsheet!\nnNn' "$AFTER3"
 
 rm -f ${NAME}_out.sc
 assert_end ${NAME}
