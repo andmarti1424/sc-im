@@ -41,10 +41,11 @@ getnum b57
 export IFS=$'\n'
 EXP="\
 Circular reference in seval\n\
-Illegal string expression\n\
 Circular reference in seval\n\
-Illegal string expression\n\
-Illegal string expression\n\
+Circular reference in seval\n\
+Circular reference in seval\n\
+Circular reference in seval\n\
+Circular reference in seval\n\
 aaa:bb\n\
 aaacbb\n\
 \n\

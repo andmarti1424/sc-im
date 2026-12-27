@@ -24,3 +24,5 @@ test23: delsheet warns when formulas of other sheets refer to the sheet. delshee
 test24: paste formulas (Pc) and values (Pv) over cells that already have something, with undo and redo. also from other sheet. (needs python3)
 test25: a new change after some undo must not remove from the list the changes that were not undone. (needs python3)
 test26: false circular references, and cells not updated, after a formula is replaced. (needs python3)
+test27: undo and redo of commands that move cells (rows, columns, shift): formulas and values have to be as before. (needs python3)
+test28: ranges of other sheets in formulas (issues 850 and 965), and @rows / @cols when loading a file. (needs python3)

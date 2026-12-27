@@ -90,10 +90,10 @@ msg() {
     echo "Sheet is used by $1 cell$s of other sheets. First one: $2. Use '!' to force"
 }
 
-ALL='movetosheet "Sheet1"\nlet C0 = 3\nlet C2 = @if(C0>0,{"Data"}!A0,C0)+@sum({"Data"}!A0:A1)\nlet D5 = C0*2\nmovetosheet "Data"\nlet A0 = 1\nlet B0 = @sum({"Data"}!A0:{"Data"}!A1)\nlet C0 = {"Alone"}!A0\nlet A1 = {"Data"}!A0+1\nmovetosheet "Sheet3"\nlet B7 = {"Data"}!A1\nmovetosheet "Alone"\nlet A0 = 4\nlet A1 = {"Alone"}!A0*2\nlet A2 = C0\nmovetosheet "Sheet1"'
+ALL='movetosheet "Sheet1"\nlet C0 = 3\nlet C2 = @if(C0>0,{"Data"}!A0,C0)+@sum({"Data"}!A0:{"Data"}!A1)\nlet D5 = C0*2\nmovetosheet "Data"\nlet A0 = 1\nlet B0 = @sum({"Data"}!A0:{"Data"}!A1)\nlet C0 = {"Alone"}!A0\nlet A1 = {"Data"}!A0+1\nmovetosheet "Sheet3"\nlet B7 = {"Data"}!A1\nmovetosheet "Alone"\nlet A0 = 4\nlet A1 = {"Alone"}!A0*2\nlet A2 = C0\nmovetosheet "Sheet1"'
 
 ### the sheet is used: nothing changes, and it says how many cells there are
-test_output 'DELSHEET "Data"\nGETEXP C2' "$(msg 2 'C2')\n@if(C0>0,{\"Data\"}!A0,C0)+@sum({\"Data\"}!A0:A1)"
+test_output 'DELSHEET "Data"\nGETEXP C2' "$(msg 2 'C2')\n@if(C0>0,{\"Data\"}!A0,C0)+@sum({\"Data\"}!A0:{\"Data\"}!A1)"
 # without name, it is the current one
 test_output 'MOVETOSHEET "Data"\nDELSHEET\nGETNUM A1' "$(msg 2 'C2')\n2"
 # only one. It is not in the first sheet

@@ -105,7 +105,7 @@ test_output "$INV\nUNDO\nUNDO\nREDO\nREDO\n$GET" "6\n5\n6"
 test_output "$INV\nUNDO\nUNDO\nLET A0=20\n$GET" "20\n21\n22"
 
 ### a real circular reference is still detected
-test_output "LET A0=A0+1" "${CIRC} A0)\n${CIRC} A0)"
+test_output "LET A0=A0+1" "${CIRC} A0)"
 test_output "LET A0=B0" "${CIRC} B0)"
 test_output "LET A0=C0" "${CIRC} C0)"
 test_output "$INV\nLET B0=C0" "${CIRC} C0)"

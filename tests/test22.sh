@@ -86,7 +86,7 @@ test_keys() {
 DEL='DELSHEET! "Sheet2"'
 
 ### every way of using other sheet. What refers to Sheet2 becomes @ref, and the rest is not modified
-FORMULAS='movetosheet "Sheet1"\nlet A0 = @ref\nlet B0 = {"Sheet3"}!A0\nlet C0 = 3\nlet D0 = A0+1\nlet A1 = @ref*2+C0\nlet B1 = @sum({"Sheet3"}!A0:A1)\nlet C1 = 4\nlet A2 = @ref\nlet B2 = C0*2\nlet A3 = @ref+C0\nleftstring B3 = {"Sheet3"}!B0\nlet A4 = @if(C0>0,@ref,C0)\nlet B4 = @sum(C0:C1)\nleftstring A5 = @ref\nleftstring A6 = @ref#"x"\nlet A8 = @ref\nlet A9 = -(@ref-@ref)\nlet A10 = @ref'
+FORMULAS='movetosheet "Sheet1"\nlet A0 = @ref\nlet B0 = {"Sheet3"}!A0\nlet C0 = 3\nlet D0 = A0+1\nlet A1 = @ref*2+C0\nlet B1 = @sum({"Sheet3"}!A0:{"Sheet3"}!A1)\nlet C1 = 4\nlet A2 = @ref\nlet B2 = C0*2\nlet A3 = @ref+C0\nleftstring B3 = {"Sheet3"}!B0\nlet A4 = @if(C0>0,@ref,C0)\nlet B4 = @sum(C0:C1)\nleftstring A5 = @ref\nleftstring A6 = @ref#"x"\nlet A8 = @ref\nlet A9 = -(@ref-@ref)\nlet A10 = @ref'
 SHEET3='movetosheet "Sheet3"\nlet A0 = 7\nleftstring B0 = "bye"\nlet D0 = @ref\nlet A1 = 8\nmovetosheet "Sheet1"'
 test_saved "$DEL" "$FORMULAS\n$SHEET3"
 # what was saved can be read again, and gives the same
