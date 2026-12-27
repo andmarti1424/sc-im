@@ -155,6 +155,7 @@
 #include "marks.h"
 #include "actions/shift.h"
 #include "graph.h"
+#include "interp.h"
 
 extern struct session * session;
 
@@ -907,6 +908,76 @@ static void restore_sheet_limits(struct sheet * sh, int maxrow, int maxcol) {
         }
     sh->maxrow = maxrow;
     sh->maxcol = maxcol;
+    return;
+}
+
+
+/**
+ * \brief Remove from a list the ents of a sheet, and the references to it
+ * \param[in] list
+ * \param[in] sh
+ * \return new first element of the list
+ */
+static struct ent_ptr * remove_sheet_from_list(struct ent_ptr * list, struct sheet * sh) {
+    struct ent_ptr ** link = &list;
+    while (*link != NULL) {
+        struct ent_ptr * e = *link;
+        if (e->sheet == sh) {
+            *link = e->next;
+            // struct ent_ptr is freed later with the other allocations of the action
+            clearent(e->vp);
+            free(e->vp);
+            e->vp = NULL;
+        } else {
+            remove_sheet_refs(e->vp->expr, sh);
+            link = &e->next;
+        }
+    }
+    return list;
+}
+
+
+/**
+ * \brief Remove from the undo list all that refers to a sheet that is about to be deleted
+ * \details The actions done in that sheet are removed. Those of the other sheets remain.
+ * \param[in] sh
+ * \return none
+ */
+void undo_remove_sheet(struct sheet * sh) {
+    struct undo * ul = undo_list, * first = NULL, * current = NULL;
+    if (ul == NULL) return;
+    while (ul->p_ant != NULL) ul = ul->p_ant;
+
+    int pos = 0;        // number of actions seen, including removed ones
+    int newpos = 0;     // number of actions that remain applied
+    while (ul != NULL) {
+        struct undo * next = ul->p_sig;
+        int applied = pos++ < undo_list_pos;
+
+        if (ul->sheet == sh) {
+            if (ul->p_ant != NULL) ul->p_ant->p_sig = next;
+            if (next != NULL) next->p_ant = ul->p_ant;
+            dismiss_undo_item(ul);
+            free(ul);
+            undo_list_len--;
+        } else {
+            ul->added = remove_sheet_from_list(ul->added, sh);
+            ul->removed = remove_sheet_from_list(ul->removed, sh);
+            // deleting a sheet cannot be undone: from now on, there is no way of
+            // getting back to what is saved on disk
+            ul->modflg_bef = ul->modflg_aft = 1;
+            if (first == NULL) first = ul;
+            if (applied) {
+                current = ul;
+                newpos++;
+            }
+        }
+        ul = next;
+    }
+
+    // with no actions applied undo_list is the first one
+    undo_list = current != NULL ? current : first;
+    undo_list_pos = newpos;
     return;
 }
 

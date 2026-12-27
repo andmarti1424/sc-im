@@ -749,6 +749,11 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
          return (doLUA(sh, ent, se, dg_store));
 #endif
 
+    case REF_:
+                 cellerror = CELLREF;
+                 if (rebuild_graph && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);
+                 return NULL;
+
     case SVAL:   return (dosval(sh, seval(sh, ent, se->e.o.left, rebuild_graph), eval(sh, NULL, se->e.o.right, 0)));
 
     case REPLACE:
@@ -1847,6 +1852,74 @@ void efree(struct enode * e) {
         scxfree((char *) e);
         e = (struct enode *) 0;
     }
+}
+
+
+/**
+ * \brief Turn an expression into @ref
+ * \param[in] e
+ * \return none
+ */
+static void set_ref_error(struct enode * e) {
+    // free what depends on e, but keep e: other enode may be pointing to it
+    struct enode * old = (struct enode *) scxmalloc((unsigned) sizeof(struct enode));
+    *old = *e;
+    efree(old);
+    memset(&(e->e), 0, sizeof(e->e));
+    e->op = REF_;
+    return;
+}
+
+
+/**
+ * \brief Replace with @ref the references to a sheet that is about to be deleted
+ * \param[in] e expression
+ * \param[in] sh sheet to be deleted
+ * \return none
+ */
+void remove_sheet_refs(struct enode * e, struct sheet * sh) {
+    if (e == NULL) return;
+
+    switch (e->op) {
+        case O_CONST:
+        case O_SCONST:
+        case ERR_:
+        case REF_:
+            return;
+        case O_VAR:
+            if (e->e.v.sheet == sh) set_ref_error(e);
+            else if (e->e.v.vf & GET_ENT) remove_sheet_refs(e->e.v.expr, sh);
+            return;
+    }
+
+    // functions over a range, like @sum, have it on the left.
+    // the entire function has to be replaced, since it always expects a range there
+    struct enode * range = e->op & REDUCE ? e : e->e.o.left;
+    if (range != NULL && range->op & REDUCE) {
+        if (range->e.r.left.sheet == sh || range->e.r.right.sheet == sh) {
+            set_ref_error(e);
+            return;
+        }
+        if (range->e.r.left.vf & GET_ENT) remove_sheet_refs(range->e.r.left.expr, sh);
+        if (range->e.r.right.vf & GET_ENT) remove_sheet_refs(range->e.r.right.expr, sh);
+        if (range == e) return;
+    } else
+        remove_sheet_refs(e->e.o.left, sh);
+
+    remove_sheet_refs(e->e.o.right, sh);
+    return;
+}
+
+
+/**
+ * \brief Forget the sheet of the last search if it is about to be deleted
+ * \details What was searched is kept, so n and N can repeat it in other sheet
+ * \param[in] sh sheet to be deleted
+ * \return none
+ */
+void clean_search_by_sheet(struct sheet * sh) {
+    if (gs.g_sheet == sh) gs.g_sheet = NULL;
+    return;
 }
 
 

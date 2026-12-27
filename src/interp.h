@@ -73,6 +73,8 @@ void slet(struct roman * roman, struct sheet * sh, struct ent * v, struct enode 
 void format_cell(struct sheet * sh, struct ent * v1, struct ent * v2, char *s);
 int constant(struct enode * e);
 void efree(struct enode * e);
+void remove_sheet_refs(struct enode * e, struct sheet * sh);
+void clean_search_by_sheet(struct sheet * sh);
 void label(struct ent * v, char * s, int flushdir);
 void decodev(struct ent_ptr v);
 char * coltoa(int col);

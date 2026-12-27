@@ -50,6 +50,11 @@
 #include "yank.h"
 #include "marks.h"
 #include "graph.h"
+#include "interp.h"
+#include "cmds/cmds.h"
+#ifdef UNDO
+#include "undo.h"
+#endif
 
 int id_sheet = 0;
 
@@ -191,11 +196,30 @@ void delete_sheet(struct roman * roman, struct sheet * sh, int flg_free) {
     struct ent_ptr * yl = get_yanklist();
     while (yl != NULL) {
         if (yl->sheet == sh) yl->sheet = NULL;
+        if (! flg_free) remove_sheet_refs(yl->vp->expr, sh);
         yl = yl->next;
     }
 
     // reset marks that links to the sheet we are deleting
     clean_marks_by_sheet(sh);
+
+    // if we are not exiting, nothing should keep pointing to this sheet
+    if (! flg_free) {
+        // cells of other sheets
+        struct sheet * other;
+        for (other = roman->first_sh; other != NULL; other = other->next) {
+            int r, c;
+            for (r = 0; r <= other->maxrow; r++)
+                for (c = 0; c <= other->maxcol; c++) {
+                    struct ent * p = *ATBL(other, other->tbl, r, c);
+                    if (p != NULL) remove_sheet_refs(p->expr, sh);
+                }
+        }
+        clean_search_by_sheet(sh);
+#ifdef UNDO
+        undo_remove_sheet(sh);
+#endif
+    }
 
     // free sheet
     erasedb(sh, flg_free); // clear sh and free on if flg_free is true
