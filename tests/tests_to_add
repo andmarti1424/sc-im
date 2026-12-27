@@ -32,3 +32,4 @@ test31: sort over examples/sc/sort.sc: empty cells, hidden rows, formulas, undo.
 test32: subtotal over examples/sc/subtotals.sc (issue 813): empty and numeric groups, formulas, undo. (needs python3)
 test33: @ext (issue 638): memory leaks when the formula is copied, last result, long commands, number of executions. (needs python3)
 test34: @stindex over other sheet (issue 968), and formulas that depend on empty cells: @substr, @slen, @index, lookups. (needs python3)
+test35: @fmt, @chr, @replace and @sval: results, invalid arguments, and changes in the cells used in any of the arguments. (needs python3)

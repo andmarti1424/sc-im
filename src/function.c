@@ -913,6 +913,29 @@ char * dochr(double ascii) {
 
 
 /**
+ * \brief Check the format string of @fmt
+ * \details There is just one argument, and it is a double. Any other conversion
+ * would read, or even write, in a wrong place of memory.
+ * \param[in] f
+ * \return 1 if it can be used. 0 otherwise
+ */
+static int valid_fmt(const char * f) {
+    int conversions = 0;
+    while ((f = strchr(f, '%')) != NULL) {
+        f++;
+        if (*f == '%') { f++; continue; }
+        f += strspn(f, "-+ #0'");
+        f += strspn(f, "0123456789");
+        if (*f == '.') { f++; f += strspn(f, "0123456789"); }
+        if (*f == 'l') f++;
+        if (*f == '\0' || strchr("eEfFgGaA", *f) == NULL || ++conversions > 1) return 0;
+        f++;
+    }
+    return 1;
+}
+
+
+/**
  * \brief dofmt()
  * \param[in] fmtstr
  * \param[in] v
@@ -924,6 +947,12 @@ char * dofmt(char * fmtstr, double v) {
 
     if (!fmtstr)
         return ((char *) 0);
+    if (! valid_fmt(fmtstr)) {
+        sc_error("Invalid format in @fmt");
+        cellerror = CELLERROR;
+        scxfree(fmtstr);
+        return ((char *) 0);
+    }
     (void) snprintf(buff, FBUFLEN, fmtstr, v);
     p = scxmalloc( (size_t) (strlen(buff) + 1));
     (void) strcpy(p, buff);
@@ -1015,25 +1044,12 @@ char * doext(struct sheet * sh, struct ent * ent, struct enode *se) {
 
 
 /**
- * \brief dosval()
- * \details Given a string representing a column name and a value which
- * is a column number, return the selected cell's string value, if any.
- * Even if none, still allocate and return a null string, so the cell
- * has a label value, so the expression is saved in a file, etc..
- * \param[in] struct sheet * sh
- * \param[in] colstr
- * \param[in] rowdoub
- * \return char *
+ * \brief Text of the cell selected by @sval
+ * \param[in] ep cell, or NULL if it is out of range
+ * \return string that has to be freed. empty if the cell has no text
  */
-char * dosval(struct sheet * sh, char * colstr, double rowdoub) {
-    struct ent * ep;
-    char * llabel;
-
-    //llabel = (ep = getent(colstr, rowdoub, 0)) ? (ep -> label) : "";
-
-    // getent don't return NULL for a cell with no string.
-    llabel = ( ep = getent(sh, colstr, rowdoub, 0) ) && ep -> label ? (ep -> label) : "";
-
+char * dosval(struct ent * ep) {
+    char * llabel = ep && ep->label ? ep->label : "";
     return (strcpy(scxmalloc( (size_t) (strlen(llabel) + 1)), llabel));
 }
 
@@ -1047,9 +1063,12 @@ char * dosval(struct sheet * sh, char * colstr, double rowdoub) {
  */
 char * doreplace(char * source, char * old, char * newstr) {
     char *ret;
-    if(source == NULL || strlen(old)==0){
-        scxfree(old);
-        scxfree(newstr);
+    // any of them is NULL if it refers to an empty cell
+    if(source == NULL || old == NULL || strlen(old)==0){
+        if(old != NULL)
+            scxfree(old);
+        if(newstr != NULL)
+            scxfree(newstr);
         if(source)
             scxfree(source);
         return NULL;

@@ -703,7 +703,7 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
 
     case DATE:   return (dodate( (time_t) (eval(sh, ent, se->e.o.left, rebuild_graph)), seval(sh, ent, se->e.o.right, rebuild_graph)));
 
-    case FMT:    return (dofmt(seval(sh, ent, se->e.o.left, rebuild_graph), eval(sh, NULL, se->e.o.right, 0)));
+    case FMT:    return (dofmt(seval(sh, ent, se->e.o.left, rebuild_graph), eval(sh, ent, se->e.o.right, rebuild_graph)));
 
     case UPPER:  return (docase(UPPER, seval(sh, ent, se->e.o.left, rebuild_graph)));
 
@@ -768,13 +768,26 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
                  if (rebuild_graph && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);
                  return NULL;
 
-    case SVAL:   return (dosval(sh, seval(sh, ent, se->e.o.left, rebuild_graph), eval(sh, NULL, se->e.o.right, 0)));
+    case SVAL: {
+                 if (ent && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);
+                 char * colstr = seval(sh, ent, se->e.o.left, rebuild_graph);
+                 double rowdoub = eval(sh, ent, se->e.o.right, rebuild_graph);
+                 struct ent * ep = getent(sh, colstr, rowdoub, 1); // colstr is freed here
+                 if (ent && ep == ent) {
+                     sc_error("Circular reference in seval (cell %s%d)", coltoa(ep->col), ep->row);
+                     cellerror = CELLERROR;
+                     return (NULL);
+                 }
+                 // the cell that is read can be other each time, so this does not depend on rebuild_graph
+                 if (ent && ep) GraphAddEdge(getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1), getVertex(graph, sh, ep, 1));
+                 return (dosval(ep));
+    }
 
     case REPLACE:
                  if (rebuild_graph && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);
                  return (doreplace(seval(sh, ent, se->e.o.left, rebuild_graph),
-                          seval(sh, NULL, se->e.o.right->e.o.left, 0),
-                          seval(sh, NULL, se->e.o.right->e.o.right, 0)));
+                          seval(sh, ent, se->e.o.right->e.o.left, rebuild_graph),
+                          seval(sh, ent, se->e.o.right->e.o.right, rebuild_graph)));
 
     case SUBSTR:
                  if (rebuild_graph && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);
@@ -788,7 +801,7 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
 
     case CHR:
              if (rebuild_graph && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);
-             return (strcpy(scxmalloc( (size_t) 10), dochr(eval(sh, NULL, se->e.o.left, rebuild_graph))));
+             return (dochr(eval(sh, ent, se->e.o.left, rebuild_graph)));
 
     case SEVALUATE:
              if (rebuild_graph && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);

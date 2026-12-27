@@ -72,7 +72,7 @@ char * dofmt(char * fmtstr, double v);
  * evaluate what is going to be evaluated again: those commands can be slow, or change something */
 extern int hold_external;
 char * doext(struct sheet * sh, struct ent * ent, struct enode * se);
-char * dosval(struct sheet * sh, char * colstr, double rowdoub);
+char * dosval(struct ent * ep);
 char * dosubstr(char * s, int v1, int v2);
 char * docase(int acase, char * s);
 char * docapital(char * s);
