@@ -19,6 +19,11 @@ this could allow future use of registers to copy to and paste from.
 v0.8.6
 
 12/27/2026:
+            Fix @stindex: it used the current sheet instead of the one of the range, it was not recalculated, and crash with a wrong index (issue 968).
+            Fix string formulas that were not updated if the cell they refer to was empty when loading the file.
+            Fix @substr, @index, @lookup, @vlookup and @hlookup: they were not updated when a cell used in their arguments changed.
+            Added test34.
+
             Fix @ext: memory leak when the formula is copied, last result lost after undo or paste, and crash with long commands (issue 638).
             Added test33.
 
