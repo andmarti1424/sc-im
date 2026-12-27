@@ -203,7 +203,8 @@ void yank_area(struct sheet * sh, int tlrow, int tlcol, int brrow, int brcol, ch
             // if ignore_hidden is set we subtract that number to the internal row so all the pasted rows are
             // adjacent. this is a special case when we're pulling hidden rows and we want to ignore those hidden ranges
             // (example if yanking a result of a filter)
-            if (ignore_hidden) (y_cells)->vp->row -= hid;
+            // when sorting, the original row of each cell is needed
+            if (ignore_hidden && type != YANK_SORT) (y_cells)->vp->row -= hid;
 
             add_ent_to_yanklist(y_cells++);
         }

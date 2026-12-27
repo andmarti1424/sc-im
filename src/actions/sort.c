@@ -53,6 +53,7 @@
 
 #include "../macros.h"
 #include "../yank.h"
+#include "../interp.h"
 #include "../cmds/cmds.h"
 #include "../conf.h"
 #include "../color.h"
@@ -80,7 +81,7 @@ extern struct session * session;
 void sortrange(struct sheet * sh, struct ent * left, struct ent * right, char * criteria) {
     struct roman * roman = session->cur_doc;
     int minr, minc, maxr, maxc, r, c;
-    int * rows, col = 0;
+    int * rows, * places, howmany_rows = 0, col = 0;
     int cp = 0;
 
     minr = left->row < right->row ? left->row : right->row;
@@ -90,10 +91,12 @@ void sortrange(struct sheet * sh, struct ent * left, struct ent * right, char * 
 
     sort = (struct sortcrit *) scxmalloc((2 * sizeof(struct sortcrit)));
 
-    // Save 'ent' elements in the range to the 'rows' structure
+    // Save the rows of the range to the 'rows' structure. Hidden rows remain where they are,
+    // so 'places' has the ones that can be used
     rows = (int *) scxmalloc((maxr - minr + 1) * sizeof(int));
-    for (r = minr, c = 0; r <= maxr; r++, c++)
-        rows[c] = r;
+    places = (int *) scxmalloc((maxr - minr + 1) * sizeof(int));
+    for (r = minr; r <= maxr; r++)
+        if (! sh->row_hidden[r]) rows[howmany_rows] = places[howmany_rows] = r, howmany_rows++;
 
     if (! criteria) {
         sort[0].direction = 1;
@@ -118,7 +121,7 @@ void sortrange(struct sheet * sh, struct ent * left, struct ent * right, char * 
                     break;
                 default:
                     sc_error("Invalid sort criteria");
-                    return;
+                    goto end;
             }
             switch (criteria[cp++]) {
                 case '#':
@@ -129,20 +132,20 @@ void sortrange(struct sheet * sh, struct ent * left, struct ent * right, char * 
                     break;
                 default:
                     sc_error("Invalid sort criteria");
-                    return;
+                    goto end;
             }
             if (criteria[cp]) {
                 col = toupper(criteria[cp++]) - 'A';
             } else {
                 sc_error("Invalid sort criteria");
-                return;
+                goto end;
             }
             if (criteria[cp] && criteria[cp] != '+' && criteria[cp] != '-' && criteria[cp] != ';')
                 col = (col + 1) * 26 + toupper(criteria[cp++]) - 'A';
             sort[howmany].column = col;
             if (col < minc || col > maxc) {
                 sc_error("Invalid sort criteria");
-                return;
+                goto end;
             }
             cp++;
             howmany++;
@@ -152,10 +155,15 @@ void sortrange(struct sheet * sh, struct ent * left, struct ent * right, char * 
     }
 
     // Sort 'rows' structure
-    qsort(rows, maxr - minr + 1, sizeof(int), compare);
+    qsort(rows, howmany_rows, sizeof(int), compare);
 
     //currow = minr;
     //curcol = minc;
+
+    // empty cells have to be moved as any other. if not, the previous content of their new
+    // position would remain there
+    for (r = 0; r < howmany_rows; r++)
+        for (c = minc; c <= maxc; c++) (void) lookat(sh, places[r], c);
 
     yank_area(sh, minr, minc, maxr, maxc, 's', 1); // save yanklist in the original range
 
@@ -164,14 +172,15 @@ void sortrange(struct sheet * sh, struct ent * left, struct ent * right, char * 
     struct ent_ptr * p_aux, * yl = get_yanklist();
 
     for (c = 0, p_aux = yl; p_aux; p_aux = p_aux->next) {
-        if (rows[c] != p_aux->vp->row) {
-            for (c = 0; c <= maxr - minr && rows[c] != p_aux->vp->row; c++) ;
-            if (c > maxr - minr) {
+        if (c >= howmany_rows || rows[c] != p_aux->vp->row) {
+            for (c = 0; c < howmany_rows && rows[c] != p_aux->vp->row; c++) ;
+            if (c >= howmany_rows) {
                 sc_error("sort error");
-                return;
+                goto end;
             }
         }
-        p_aux->vp->row = minr + c;
+        adjust_row_refs(p_aux->vp->expr, sh, places[c] - p_aux->vp->row);
+        p_aux->vp->row = places[c];
     }
 
     sh->currow = minr;
@@ -180,8 +189,10 @@ void sortrange(struct sheet * sh, struct ent * left, struct ent * right, char * 
     paste_yanked_ents(sh, 0, 's'); // paste ents over currow and curcol
     roman->modflg++;
 
+end:
     scxfree((char *) sort);
     scxfree((char *) rows);
+    scxfree((char *) places);
 
     if (criteria) scxfree(criteria);
 }

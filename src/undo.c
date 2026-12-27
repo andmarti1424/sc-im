@@ -172,6 +172,32 @@ static int undo_list_len = 0;
 static struct undo undo_item;
 
 
+// number of the current group of changes, and how many times it was started
+static int undo_group = 0;
+static int undo_group_depth = 0;
+
+
+/**
+ * \brief Start a group of changes, that are undone and redone together
+ * \details Used by commands that are done with others.
+ * \return none
+ */
+void begin_undo_group() {
+    if (undo_group_depth++ == 0) undo_group++;
+    return;
+}
+
+
+/**
+ * \brief End a group of changes
+ * \return none
+ */
+void end_undo_group() {
+    if (undo_group_depth) undo_group_depth--;
+    return;
+}
+
+
 /**
  * \brief Init 'undo_item'
  * \return none
@@ -274,6 +300,7 @@ void add_to_undolist(struct undo u) {
     ul->maxrow_aft = u.maxrow_aft;
     ul->maxcol_bef = u.maxcol_bef;
     ul->maxcol_aft = u.maxcol_aft;
+    ul->group = undo_group_depth ? undo_group : 0;
 
     if (undo_list == NULL) {
         ul->p_ant = NULL;
@@ -1057,13 +1084,8 @@ void undo_mark_saved() {
  *
  * \return none
  */
-void do_undo() {
+static void undo_one() {
     struct roman * roman = session->cur_doc;
-    if (undo_list == NULL || undo_list_pos == 0) {
-        sc_error("No UNDO's left.");
-        return;
-    }
-
     // move to the according sheet
     struct sheet * sh = undo_list->sheet;
     roman->cur_sh = sh;
@@ -1289,7 +1311,7 @@ void do_undo() {
     restore_sheet_limits(sh, ul->maxrow_bef, ul->maxcol_bef);
 
     if (undo_list->p_ant != NULL) undo_list = undo_list->p_ant;
-    sc_info("Change: %d of %d", --undo_list_pos, len_undo_list());
+    undo_list_pos--;
     return;
 }
 
@@ -1300,13 +1322,8 @@ void do_undo() {
  * append 'ent' elements from 'added' and remove those from 'removed'.
  * \return none
  */
-void do_redo() {
+static void redo_one() {
     struct roman * roman = session->cur_doc;
-
-    if ( undo_list == NULL || undo_list_pos == len_undo_list()  ) {
-        sc_error("No REDO's left.");
-        return;
-    }
 
     if ((undo_list->p_ant != NULL || undo_list_pos != 0)
     && (undo_list->p_sig != NULL)) undo_list = undo_list->p_sig;
@@ -1535,7 +1552,44 @@ void do_redo() {
     roman->modflg = ul->modflg_aft;
     restore_sheet_limits(sh, ul->maxrow_aft, ul->maxcol_aft);
 
-    sc_info("Change: %d of %d", ++undo_list_pos, len_undo_list());
+    undo_list_pos++;
+    return;
+}
+
+
+/**
+ * \brief Undo the last change, or the last group of changes
+ * \return none
+ */
+void do_undo() {
+    if (undo_list == NULL || undo_list_pos == 0) {
+        sc_error("No UNDO's left.");
+        return;
+    }
+    int group = undo_list->group;
+    do {
+        undo_one();
+    } while (group && undo_list_pos > 0 && undo_list->group == group);
+    sc_info("Change: %d of %d", undo_list_pos, len_undo_list());
+    return;
+}
+
+
+/**
+ * \brief Redo the next change, or the next group of changes
+ * \return none
+ */
+void do_redo() {
+    if (undo_list == NULL || undo_list_pos == len_undo_list()) {
+        sc_error("No REDO's left.");
+        return;
+    }
+    int group;
+    do {
+        redo_one();
+        group = undo_list->group;
+    } while (group && undo_list->p_sig != NULL && undo_list->p_sig->group == group);
+    sc_info("Change: %d of %d", undo_list_pos, len_undo_list());
     return;
 }
 #endif

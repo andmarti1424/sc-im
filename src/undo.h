@@ -72,6 +72,7 @@ struct undo {
     int maxrow_aft;
     int maxcol_bef;
     int maxcol_aft;
+    int group; // the changes with the same number are undone and redone together. 0 if it is just one
 };
 
 struct undo_range_shift {
@@ -126,6 +127,8 @@ void do_redo();
 void clear_undo_list ();
 void clear_from_current_pos();
 void undo_mark_saved();
+void begin_undo_group();
+void end_undo_group();
 struct ent * undo_position(int row, int col);
 void undo_remove_sheet(struct sheet * sh);
 int len_undo_list();

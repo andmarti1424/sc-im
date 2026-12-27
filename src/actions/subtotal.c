@@ -50,6 +50,8 @@
 #include "shift.h"
 #include "../tui.h"
 #include "../graph.h"
+#include "../undo.h"
+#include <time.h>
 
 /*
 #include <sys/types.h>
@@ -65,6 +67,49 @@
 */
 
 extern struct session * session;
+
+/**
+ * \brief Check if two cells are of the same group
+ * \details The group is a text, a number, or empty
+ * \return 1 if both are the same. 0 if not
+ */
+static int same_group(struct ent * p, struct ent * q) {
+    char * lp = p != NULL ? p->label : NULL, * lq = q != NULL ? q->label : NULL;
+    if (lp != NULL || lq != NULL) return lp != NULL && lq != NULL && ! strcmp(lp, lq);
+
+    int vp = p != NULL && p->flags & is_valid, vq = q != NULL && q->flags & is_valid;
+    return (vp && vq) ? p->v == q->v : vp == vq;
+}
+
+
+/**
+ * \brief Get the name of a group, to use it in a string of a command
+ * \param[in] p cell
+ * \param[out] name
+ * \param[in] size of name
+ * \return none
+ */
+static void group_name(struct ent * p, char * name, int size) {
+    int n = 0;
+    name[0] = '\0';
+    if (p == NULL) return;
+
+    if (p->label != NULL) {
+        char * c;
+        // labels already have a backslash before the quotes that were entered. add it if there is not
+        for (c = p->label; *c && n < size - 2; c++) {
+            if (*c == '"' && (c == p->label || *(c-1) != '\\')) name[n++] = '\\';
+            name[n++] = *c;
+        }
+        name[n] = '\0';
+    } else if (p->flags & is_valid) {
+        time_t t = (time_t) p->v;
+        struct tm * tm = p->format && p->format[0] == 'd' ? localtime(&t) : NULL;
+        if (tm == NULL || ! strftime(name, size, p->format + 1, tm)) snprintf(name, size, "%.15g", p->v);
+    }
+    return;
+}
+
 
 /**
  * \brief TODO  Document subtotal()
@@ -95,12 +140,17 @@ int subtotal(int r, int c, int rf, int cf, int group_col, char * operation, int 
     struct ent * p, * q;
     int headers_in_first_row = 0;
     if ((p = *ATBL(sh, sh->tbl, r, ope_col)) && p->label &&
-        (q = *ATBL(sh, sh->tbl, r+1, ope_col)) && ! q->label) headers_in_first_row=1;
+        ((q = *ATBL(sh, sh->tbl, r+1, ope_col)) == NULL || ! q->label)) headers_in_first_row=1;
 
-    // group operation shall be done over text content !
+#ifdef UNDO
+    // all of this is just one change
+    begin_undo_group();
+#endif
+
+    // group by text, and then by number. empty cells go at the end
     wchar_t cline [BUFFERSIZE];
-    p = *ATBL(sh, sh->tbl, r + headers_in_first_row, group_col);
     swprintf(cline, BUFFERSIZE, L"+$%s", coltoa(group_col));
+    swprintf(cline + wcslen(cline), BUFFERSIZE - wcslen(cline), L";+#%s", coltoa(group_col));
 
     // sort the range
     extern wchar_t interp_line[BUFFERSIZE];
@@ -116,7 +166,7 @@ int subtotal(int r, int c, int rf, int cf, int group_col, char * operation, int 
     //if (replace_subtotals) {
     for (i=r+headers_in_first_row; i <= rf; i++) {
         is_subtotal_row=0;
-        for (j=c; j<cf; j++) {
+        for (j=c; j<=cf; j++) {
             p = *ATBL(sh, sh->tbl, i, j);
             if (p && p->label && p->label[0] == '+' && p->label[1] == '@') { is_subtotal_row=1; break; }
         }
@@ -132,6 +182,7 @@ int subtotal(int r, int c, int rf, int cf, int group_col, char * operation, int 
     // traverse the range and add subtotals
     int new_rows = 0;
     wchar_t cmd[BUFFERSIZE];
+    char name[BUFFERSIZE/2];
     int row_start_range = r + headers_in_first_row;
     for (i=r+headers_in_first_row+1; i <= rf + new_rows + 1; i++) {
         p = *ATBL(sh, sh->tbl, i-1, group_col);
@@ -139,12 +190,12 @@ int subtotal(int r, int c, int rf, int cf, int group_col, char * operation, int 
 
         // TODO ignore preexistance subtotals by default
 
-        if ( (p && q && p->label && q->label && strcmp(q->label, p->label) != 0)
-           || i == rf + new_rows + 1) {
+        if (i == rf + new_rows + 1 || ! same_group(p, q)) {
+           group_name(p, name, BUFFERSIZE/2);
            cmd_multiplier = 1;
            shift(sh, i, c, i, cf, L'j');
 
-           swprintf(cmd, BUFFERSIZE, L"rightstring %s%d = \"+%s(%s)\"", coltoa(group_col), i, operation, p->label);
+           swprintf(cmd, BUFFERSIZE, L"rightstring %s%d = \"+%s(%s)\"", coltoa(group_col), i, operation, name);
            send_to_interp(cmd);
 
            swprintf(cmd, BUFFERSIZE, L"let %s%d = %s(%s%d:%s%d)", coltoa(ope_col), i, operation,
@@ -158,5 +209,8 @@ int subtotal(int r, int c, int rf, int cf, int group_col, char * operation, int 
         }
     }
 
+#ifdef UNDO
+    end_undo_group();
+#endif
     return 0;
 }

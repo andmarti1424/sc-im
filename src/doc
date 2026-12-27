@@ -772,6 +772,12 @@ Commands for handling cell content:
                 Like ":sort {range}", but the sort is performed on the
                 selected range.
 
+                Hidden rows remain in their place. The relative references of
+                the formulas that are moved are adjusted, as if they were
+                copied to the new row: =B3*10 is =B2*10 in row 2. To always use
+                the same row, write it with a $: =B3*C$10. The references to
+                other sheets are not modified.
+
     :subtotal {col_range} {operation} {col_operation}
                 Apply subtotals over the data in a selected range.
                 {col_range} is the column to group by.
@@ -781,6 +787,10 @@ Commands for handling cell content:
                 to do the {operation}.
                 Example: load the file example examples/sc/subtotals.sc,
                 select the A1:C9 range, and type    :subtotal A @sum C
+                The range is sorted by {col_range}, that can have texts or
+                numbers. The rows where it is empty are the last group. If the
+                range already has subtotals, they are replaced.
+                It is undone with just one u.
 
     :addfilter "{filter_string}"
     :showfilters

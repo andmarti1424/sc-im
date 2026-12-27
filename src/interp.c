@@ -2114,6 +2114,56 @@ void keep_wide_ranges(struct enode * e, struct sheet * sh, int r1, int c1, int r
 
 
 /**
+ * \brief Adjust the relative references of an expression whose cell is moved to other row
+ * \details It is done as if the cell was copied. The rows with a $, and the references to
+ * other sheets, are not modified. What would be before the first row is replaced with @ref.
+ * \param[in] e expression
+ * \param[in] sh sheet of the cell
+ * \param[in] delta number of rows
+ * \return none
+ */
+void adjust_row_refs(struct enode * e, struct sheet * sh, int delta) {
+#define MOVED(x) ((x).sheet == sh && ! ((x).vf & (FIX_ROW | GET_ENT)))
+    if (e == NULL || delta == 0) return;
+
+    switch (e->op) {
+        case O_CONST:
+        case O_SCONST:
+        case ERR_:
+        case REF_:
+            return;
+        case O_VAR:
+            if (e->e.v.vf & GET_ENT) adjust_row_refs(e->e.v.expr, sh, delta);
+            else if (MOVED(e->e.v)) {
+                if (e->e.v.vp->row + delta < 0) set_ref_error(e);
+                else e->e.v.vp = lookat(sh, e->e.v.vp->row + delta, e->e.v.vp->col);
+            }
+            return;
+    }
+
+    // as in remove_sheet_refs, functions over a range have it on the left
+    struct enode * range = e->op & REDUCE ? e : e->e.o.left;
+    if (range != NULL && range->op & REDUCE) {
+        struct ent_ptr * left = &(range->e.r.left), * right = &(range->e.r.right);
+        if ((MOVED(*left) && left->vp->row + delta < 0) || (MOVED(*right) && right->vp->row + delta < 0)) {
+            set_ref_error(e);
+            return;
+        }
+        if (left->vf & GET_ENT) adjust_row_refs(left->expr, sh, delta);
+        else if (MOVED(*left)) left->vp = lookat(sh, left->vp->row + delta, left->vp->col);
+        if (right->vf & GET_ENT) adjust_row_refs(right->expr, sh, delta);
+        else if (MOVED(*right)) right->vp = lookat(sh, right->vp->row + delta, right->vp->col);
+        if (range == e) return;
+    } else
+        adjust_row_refs(e->e.o.left, sh, delta);
+
+    adjust_row_refs(e->e.o.right, sh, delta);
+    return;
+#undef MOVED
+}
+
+
+/**
  * \brief Forget the sheet of the last search if it is about to be deleted
  * \details What was searched is kept, so n and N can repeat it in other sheet
  * \param[in] sh sheet to be deleted
