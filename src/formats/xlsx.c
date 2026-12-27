@@ -312,51 +312,44 @@ void get_sheet_data(xmlDocPtr doc, xmlDocPtr doc_strings, xmlDocPtr doc_styles) 
                 } else if (
                 child_node->xmlChildrenNode != NULL && ! strcmp((char *) child_node->xmlChildrenNode->name, "f")) {
 
-                    // handle the formula if that is what's desidered!!
-                    if (get_conf_int("xlsx_readformulas") &&
-                        // dont handle shared formulas right now
-                        ! (xmlHasProp(child_node->xmlChildrenNode, (xmlChar *) "t") &&
-                        ! strcmp((shared = (char *) xmlGetProp(child_node->xmlChildrenNode, (xmlChar *) "t")), "shared"))
-                    ) {
-                        char * formula = (char *) child_node->xmlChildrenNode->xmlChildrenNode->content;
-                        char * strf;
-                        uppercase(formula);
+                    xmlNode * f = child_node->xmlChildrenNode;
+                    xmlNode * v = child_node->last;
+                    char * formula = f->xmlChildrenNode != NULL ? (char *) f->xmlChildrenNode->content : NULL;
+                    char * value = NULL;
+                    if (! strcmp((char *) v->name, "v") && v->xmlChildrenNode != NULL) value = (char *) v->xmlChildrenNode->content;
 
+                    // dont handle shared formulas right now
+                    if (xmlHasProp(f, (xmlChar *) "t")) shared = (char *) xmlGetProp(f, (xmlChar *) "t");
+                    if (shared != NULL && ! strcmp(shared, "shared")) formula = NULL;
+
+                    // handle the formula if that is what's desidered!!
+                    // some programs do not save the result: there is just the formula to read
+                    if (formula != NULL && (get_conf_int("xlsx_readformulas") || value == NULL)) {
                         // we take some excel common function and adds a @ to them
                         // we replace count sum avg with @count, @sum, @prod, @avg, @min, @max
-                        strf = str_replace (formula, "COUNT","@COUNT");
-                        strcpy(formula, strf);
-                        free(strf);
-                        strf = str_replace (formula, "SUM","@SUM");
-                        strcpy(formula, strf);
-                        free(strf);
-                        strf = str_replace (formula, "PRODUCT","@PROD");
-                        strcpy(formula, strf);
-                        free(strf);
-                        strf = str_replace (formula, "AVERAGE","@AVG");
-                        strcpy(formula, strf);
-                        free(strf);
-                        strf = str_replace (formula, "MIN","@MIN");
-                        strcpy(formula, strf);
-                        free(strf);
-                        strf = str_replace (formula, "MAX","@MAX");
-                        strcpy(formula, strf);
-                        free(strf);
-                        strf = str_replace (formula, "ABS","@ABS");
-                        strcpy(formula, strf);
-                        free(strf);
-                        strf = str_replace (formula, "STDEV","@STDDEV");
-                        strcpy(formula, strf);
-                        free(strf);
+                        static const char * functions[][2] = {
+                            { "COUNT", "@COUNT" }, { "SUM", "@SUM" }, { "PRODUCT", "@PROD" }, { "AVERAGE", "@AVG" },
+                            { "MIN", "@MIN" }, { "MAX", "@MAX" }, { "ABS", "@ABS" }, { "STDEV", "@STDDEV" }
+                        };
+                        int i;
+                        // work on a copy: the text gets longer than the one in the xml
+                        char * strf = strdup(formula);
+                        uppercase(strf);
+                        for (i = 0; i < (int) (sizeof(functions) / sizeof(functions[0])); i++) {
+                            char * aux = str_replace(strf, functions[i][0], functions[i][1]);
+                            free(strf);
+                            strf = aux;
+                        }
 
                         // we send the formula to the interpreter and hope to resolve it!
-                        swprintf(line_interp, FBUFLEN, L"let %s%d=%s", coltoa(c), r, formula);
+                        swprintf(line_interp, FBUFLEN, L"let %s%d=%s", coltoa(c), r, strf);
+                        free(strf);
+                        send_to_interp(line_interp);
 
-                    } else {
-                        double l = atof((char *) child_node->last->xmlChildrenNode->content);
-                        swprintf(line_interp, FBUFLEN, L"let %s%d=%.15f", coltoa(c), r, l);
+                    } else if (value != NULL) {
+                        swprintf(line_interp, FBUFLEN, L"let %s%d=%.15f", coltoa(c), r, atof(value));
+                        send_to_interp(line_interp);
                     }
-                    send_to_interp(line_interp);
                 }
             }
 
