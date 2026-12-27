@@ -17,9 +17,10 @@ jobs:
 
       - run: sudo apt update && sudo apt install -y valgrind bison util-linux libxml2-dev libzip-dev libxlsxwriter-dev
 
+      # built as many distributions do, so buffer overflows are detected (issue 996)
       - run: make -C src
         env:
-          CC: gcc
+          CC: gcc -O2 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3
 
       - run: |
           echo "TERM=${TERM-unset}"
