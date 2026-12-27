@@ -652,10 +652,11 @@ void ents_that_depends_on_range(struct sheet * sh, int r1, int c1, int r2, int c
  * \param[in] struct ent * (e_ori)
  * \param[in] deltar
  * \param[in] deltac
+ * \param[in] transpose: if set, the ents are pasted with rows and columns swapped
  *
  * \return none
  */
-void ents_that_depends_on_list(struct ent_ptr * e_ori, int deltar,  int deltac) {
+void ents_that_depends_on_list(struct ent_ptr * e_ori, int deltar,  int deltac, int transpose) {
     struct ent_ptr * e = e_ori;
     struct ent * p;
     if (graph == NULL || e == NULL) return;
@@ -668,7 +669,10 @@ void ents_that_depends_on_list(struct ent_ptr * e_ori, int deltar,  int deltac) 
         struct sheet * sh = e->sheet;
         // update sheet to current sheet if is null (a sheet was deleted)
         if (sh == NULL) sh = session->cur_doc->cur_sh;
-        p = *ATBL(sh, sh->tbl, e->vp->row+deltar, e->vp->col+deltac);
+        if (transpose)
+            p = *ATBL(sh, sh->tbl, e->vp->col+deltar, e->vp->row+deltac);
+        else
+            p = *ATBL(sh, sh->tbl, e->vp->row+deltar, e->vp->col+deltac);
         if (p != NULL) {
             markAllVerticesNotVisited(0);
             ents_that_depends_on(sh, p);
