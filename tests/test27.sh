@@ -96,7 +96,7 @@ after() {
 
 # print the values after loading the file that was saved
 reloaded() {
-    echo -e "RECALC\nEXECUTE \"e! csv ${NAME}_in.csv\"" | ../src/sc-im ${NAME}_out.sc --nocurses --quit_afterload > /dev/null 2>&1
+    ../src/sc-im ${NAME}_out.sc --nocurses --quit_afterload > /dev/null 2>&1 <<< "$(echo -e "RECALC\nEXECUTE \"e! csv ${NAME}_in.csv\"")"
     cat ${NAME}_in.csv
     rm -f ${NAME}_in.csv
 }
@@ -115,14 +115,10 @@ test_undo() {
     RES="$(after "$1$2")"
     # the command has to do something
     assert '[ "$RES" != "$ORI" ] && echo ok' "ok"
-    # when cells are deleted, the value of the formulas that refer to them is not checked
-    FILTER='cat'
-    case "$2" in *dr*|*dc*|sk|sh) FILTER="grep '^[a-z]'";; esac
     # the values that are shown have to be the same than those of the saved file once it is loaded
-    # (except the texts, since they are not the same if there is an @err)
-[ "$FILTER" != 'cat' ] || assert 'reloaded | sed "s/,[xyz]*$//"' "$(sed 's/,[xyz]*$//' ${NAME}_out.csv)"
+    assert 'reloaded' "$(cat ${NAME}_out.csv)"
     KEYS="$1$2u";            assert 'after "$KEYS"' "$ORI"
-    KEYS="$1$2u"$'\x12';     assert 'after "$KEYS" | eval $FILTER' "$(echo "$RES" | eval $FILTER)"
+    KEYS="$1$2u"$'\x12';     assert 'after "$KEYS"' "$RES"
     VALGRIND_CMD="$VG"
     KEYS="$1$2u"$'\x12u';    assert 'after "$KEYS"' "$ORI"
     check_vallog curses
@@ -168,13 +164,13 @@ test_undo 'gg0'   'x'
 test_undo 'gg0ll' '=@sum(A0:B1)'$'\n'
 
 # several commands, and other changes before and after
-for i in 'drdr' 'icjir' 'irjdr' 'icllic' 'drjp' 'ldclp' 'jdr=5'$'\n''dr' '=9'$'\n''jdrjir'; do
+for i in 'drdr' 'drjdc' 'dcdc' 'dcic' 'icjir' 'irjdr' 'icllic' 'drjp' 'ldclp' 'jdr=5'$'\n''dr' '=9'$'\n''jdrjir'; do
     VG="$VALGRIND_CMD"; VALGRIND_CMD=''
     RES="$(after "gg0$i")"
     case "$i" in *$'\n'*) n=3;; *) n=2;; esac
     U="$(printf 'u%.0s' $(seq $n))"; R="$(printf '\x12%.0s' $(seq $n))"
     KEYS="gg0$i$U";     assert 'after "$KEYS"' "$ORI"
-    KEYS="gg0$i$U$R";   assert 'after "$KEYS" | grep "^[a-z]"' "$(echo "$RES" | grep '^[a-z]')"
+    KEYS="gg0$i$U$R";   assert 'after "$KEYS"' "$RES"
     VALGRIND_CMD="$VG"
     KEYS="gg0$i$U$R$U"; assert 'after "$KEYS"' "$ORI"
     check_vallog curses

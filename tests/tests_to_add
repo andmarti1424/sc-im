@@ -26,3 +26,4 @@ test25: a new change after some undo must not remove from the list the changes t
 test26: false circular references, and cells not updated, after a formula is replaced. (needs python3)
 test27: undo and redo of commands that move cells (rows, columns, shift): formulas and values have to be as before. (needs python3)
 test28: ranges of other sheets in formulas (issues 850 and 965), and @rows / @cols when loading a file. (needs python3)
+test29: references to deleted rows, columns and shifted cells are replaced by @ref, and ranges are reduced. (needs python3)
