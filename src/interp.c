@@ -380,15 +380,15 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
         switch (e->op) {
 
             case LOOKUP:
-                return dolookup(range_sh, e->e.o.right, minr, minc, maxr, maxc, 1, minc==maxc);
+                return dolookup(sh, ent, range_sh, e->e.o.right, minr, minc, maxr, maxc, 1, minc==maxc, rebuild_graph);
             case HLOOKUP:
-                return dolookup(range_sh, e->e.o.right->e.o.left, minr,minc,maxr,maxc,
-                         (int) eval(sh, ent, e->e.o.right->e.o.right, rebuild_graph), 0);
+                return dolookup(sh, ent, range_sh, e->e.o.right->e.o.left, minr,minc,maxr,maxc,
+                         (int) eval(sh, ent, e->e.o.right->e.o.right, rebuild_graph), 0, rebuild_graph);
             case VLOOKUP:
-                return dolookup(range_sh, e->e.o.right->e.o.left, minr,minc,maxr,maxc,
-                         (int) eval(sh, ent, e->e.o.right->e.o.right, rebuild_graph), 1);
+                return dolookup(sh, ent, range_sh, e->e.o.right->e.o.left, minr,minc,maxr,maxc,
+                         (int) eval(sh, ent, e->e.o.right->e.o.right, rebuild_graph), 1, rebuild_graph);
             case INDEX:
-                return doindex(range_sh, minr, minc, maxr, maxc, e->e.o.right);
+                return doindex(sh, ent, range_sh, minr, minc, maxr, maxc, e->e.o.right, rebuild_graph);
             case SUM:
                 return dosum(range_sh, minr, minc, maxr, maxc, e->e.o.right);
             case PROD:
@@ -509,7 +509,9 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
 
     case ASCII:  return (doascii(seval(sh, ent, e->e.o.left, rebuild_graph)));
 
-    case SLEN:   return (doslen(seval(sh, ent, e->e.o.left, rebuild_graph)));
+    case SLEN:
+                 if (ent && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);
+                 return (doslen(seval(sh, ent, e->e.o.left, rebuild_graph)));
 
     case EQS:    return (doeqs(seval(sh, ent, e->e.o.right, rebuild_graph), seval(sh, ent, e->e.o.left, rebuild_graph)));
 
@@ -666,15 +668,15 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
                 checkbounds(sh, &row, &col);
                 vp = *ATBL(sh, sh->tbl, row, col);
             }
+            // here we store the cell dependences in a graph
+            // this is also done if the cell has no text yet: it can have it later, for instance when loading a file
+            if (rebuild_graph && ent && vp && !(vp->flags & is_deleted)) {
+                GraphAddEdge(getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1), getVertex(graph, sh_vp, lookat(sh_vp, vp->row, vp->col), 1) ) ;
+            }
             if ( !vp || !vp->label)
                 return (NULL);
             p = scxmalloc( (size_t) (strlen(vp->label) + 1));
             (void) strcpy(p, vp->label);
-
-            // here we store the cell dependences in a graph
-            if (rebuild_graph && vp) {
-                GraphAddEdge(getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1), getVertex(graph, sh_vp, lookat(sh_vp, vp->row, vp->col), 1) ) ;
-            }
             return (p);
     }
 
@@ -714,7 +716,7 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
                  return (docapital(seval(sh, ent, se->e.o.left, rebuild_graph)));
 
     case STINDEX: {
-        int r, c;
+        int r, c, row, col;
         int maxr, maxc;
         int minr, minc;
         maxr = se->e.o.left->e.r.right.vp->row;
@@ -723,7 +725,21 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
         minc = se->e.o.left->e.r.left.vp->col;
         if (minr>maxr) r = maxr, maxr = minr, minr = r;
         if (minc>maxc) c = maxc, maxc = minc, minc = c;
-        return dostindex(sh, minr, minc, maxr, maxc, se->e.o.right);
+
+        // the range could be in other sheet
+        struct sheet * range_sh = se->e.o.left->e.r.left.sheet ? se->e.o.left->e.r.left.sheet : sh;
+        for (row=minr; ent != NULL && row <= maxr; row++) {
+            for (col=minc; col <= maxc; col++) {
+                if (range_sh == sh && ent->row == row && ent->col == col) {
+                    sc_error("Circular reference in seval (cell %s%d)", coltoa(col), row);
+                    cellerror = CELLERROR;
+                    return (NULL);
+                }
+                if (rebuild_graph)
+                    GraphAddEdge(getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1), getVertex(graph, range_sh, lookat(range_sh, row, col), 1));
+            }
+        }
+        return dostindex(sh, ent, range_sh, minr, minc, maxr, maxc, se->e.o.right, rebuild_graph);
     }
     case EXT:
              if (rebuild_graph && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);
@@ -763,9 +779,8 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
     case SUBSTR:
                  if (rebuild_graph && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);
                  return (dosubstr(seval(sh, ent, se->e.o.left, rebuild_graph),
-                (int) eval(sh, NULL, se->e.o.right->e.o.left, 0) - 1,
-                (int) eval(sh, NULL, se->e.o.right->e.o.right, 0) - 1));
-
+                (int) eval(sh, ent, se->e.o.right->e.o.left, rebuild_graph) - 1,
+                (int) eval(sh, ent, se->e.o.right->e.o.right, rebuild_graph) - 1));
 
     case COLTOA:
                  if (rebuild_graph && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);

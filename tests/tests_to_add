@@ -31,3 +31,4 @@ test30: references after inserting cells with sj and sl. ranges that are wider t
 test31: sort over examples/sc/sort.sc: empty cells, hidden rows, formulas, undo. (needs python3)
 test32: subtotal over examples/sc/subtotals.sc (issue 813): empty and numeric groups, formulas, undo. (needs python3)
 test33: @ext (issue 638): memory leaks when the formula is copied, last result, long commands, number of executions. (needs python3)
+test34: @stindex over other sheet (issue 968), and formulas that depend on empty cells: @substr, @slen, @index, lookups. (needs python3)

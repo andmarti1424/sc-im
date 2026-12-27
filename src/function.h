@@ -44,9 +44,9 @@
 
 
 double finfunc(int fun, double v1, double v2, double v3);
-char * dostindex(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct enode * val);
-double doindex(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct enode * val);
-double dolookup(struct sheet * sh, struct enode * val, int minr, int minc, int maxr, int maxc, int offset, int vflag);
+char * dostindex(struct sheet * sh, struct ent * ent, struct sheet * range_sh, int minr, int minc, int maxr, int maxc, struct enode * val, int rebuild_graph);
+double doindex(struct sheet * sh, struct ent * ent, struct sheet * range_sh, int minr, int minc, int maxr, int maxc, struct enode * val, int rebuild_graph);
+double dolookup(struct sheet * sh, struct ent * ent, struct sheet * range_sh, struct enode * val, int minr, int minc, int maxr, int maxc, int offset, int vflag, int rebuild_graph);
 double docount(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct enode * e);
 double dosum(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct enode * e);
 double doprod(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct enode * e);

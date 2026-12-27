@@ -116,32 +116,55 @@ double finfunc(int fun, double v1, double v2, double v3) {
 
 
 /**
+ * \brief Get the position given by the index of @index and @stindex
+ * \param[in] sh sheet of the formula. the index belongs to it, not to the sheet of the range
+ * \param[in] ent cell of the formula, or NULL
+ * \param[in] val index, or row and column
+ * \param[in] rebuild_graph
+ * \param[out] r
+ * \param[out] c
+ * \return 0 on success. -1 if the index is not valid for the range
+ */
+static int get_index(struct sheet * sh, struct ent * ent, int minr, int minc, int maxr, int maxc, struct enode * val, int rebuild_graph, int * r, int * c) {
+    if (val->op == ',') {        /* index by both row and column */
+        *r = minr + (int) eval(sh, ent, val->e.o.left, rebuild_graph) - 1;
+        *c = minc + (int) eval(sh, ent, val->e.o.right, rebuild_graph) - 1;
+    } else if (minr == maxr) {        /* look along the row */
+        *r = minr;
+        *c = minc + (int) eval(sh, ent, val, rebuild_graph) - 1;
+    } else if (minc == maxc) {        /* look down the column */
+        *r = minr + (int) eval(sh, ent, val, rebuild_graph) - 1;
+        *c = minc;
+    } else {
+        sc_error("Improper indexing operation");
+        return -1;
+    }
+    return 0;
+}
+
+
+/**
  * \brief dostindex()
+ * \param[in] sh sheet of the formula
+ * \param[in] ent cell of the formula, or NULL
+ * \param[in] range_sh sheet of the range
  * \param[in] minr
  * \param[in] minc
  * \param[in] maxr
  * \param[in] maxc
  * \param[in] val
+ * \param[in] rebuild_graph
  * \return char *
  */
-char * dostindex(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct enode * val) {
+char * dostindex(struct sheet * sh, struct ent * ent, struct sheet * range_sh, int minr, int minc, int maxr, int maxc, struct enode * val, int rebuild_graph) {
     int r, c;
-    struct ent * p;
+    struct ent * p = NULL;
     char * pr;
 
-    p = (struct ent *) 0;
-    if (minr == maxr) {            /* look along the row */
-        r = minr;
-        c = minc + (int) eval(sh, NULL, val, 0) - 1;
-    } else if (minc == maxc) {        /* look down the column */
-        r = minr + (int) eval(sh, NULL, val, 0) - 1;
-        c = minc;
-    } else {
-        r = minr + (int) eval(sh, NULL, val->e.o.left, 0) - 1;
-        c = minc + (int) eval(sh, NULL, val->e.o.right, 0) - 1;
-    }
+    if (get_index(sh, ent, minr, minc, maxr, maxc, val, rebuild_graph, &r, &c)) return NULL;
+
     if (c <= maxc && c >=minc && r <= maxr && r >=minr)
-        p = *ATBL(sh, sh->tbl, r, c);
+        p = *ATBL(range_sh, range_sh->tbl, r, c);
 
     if (p && p->label) {
         pr = scxmalloc((size_t) (strlen(p->label) + 1));
@@ -172,33 +195,25 @@ double doascii(char * s) {
 
 /**
  * \brief doindex()
+ * \param[in] sh sheet of the formula
+ * \param[in] ent cell of the formula, or NULL
+ * \param[in] range_sh sheet of the range
  * \param[in] minr
  * \param[in] minc
  * \param[in] maxr
  * \param[in] maxc
  * \param[in] val
+ * \param[in] rebuild_graph
  * \return double
  */
-double doindex(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct enode * val) {
+double doindex(struct sheet * sh, struct ent * ent, struct sheet * range_sh, int minr, int minc, int maxr, int maxc, struct enode * val, int rebuild_graph) {
     int r, c;
     struct ent * p;
 
-    if (val->op == ',') {        /* index by both row and column */
-        r = minr + (int) eval(sh, NULL, val->e.o.left, 0) - 1;
-        c = minc + (int) eval(sh, NULL, val->e.o.right, 0) - 1;
-    } else if (minr == maxr) {        /* look along the row */
-        r = minr;
-        c = minc + (int) eval(sh, NULL, val, 0) - 1;
-    } else if (minc == maxc) {        /* look down the column */
-        r = minr + (int) eval(sh, NULL, val, 0) - 1;
-        c = minc;
-    } else {
-        sc_error("Improper indexing operation");
-        return (double) 0;
-    }
+    if (get_index(sh, ent, minr, minc, maxr, maxc, val, rebuild_graph, &r, &c)) return (double) 0;
 
     if (c <= maxc && c >=minc && r <= maxr && r >=minr &&
-        (p = *ATBL(sh, sh->tbl, r, c)) && p->flags & is_valid) {
+        (p = *ATBL(range_sh, range_sh->tbl, r, c)) && p->flags & is_valid) {
         if (p->cellerror)
             cellerror = p->cellerror == CELLREF ? CELLREF : CELLINVALID;
         return p->v;
@@ -209,6 +224,9 @@ double doindex(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct
 
 /**
  * \brief dolookup()
+ * \param[in] sh sheet of the formula
+ * \param[in] ent cell of the formula, or NULL
+ * \param[in] range_sh sheet of the range
  * \param[in] val
  * \param[in] minr
  * \param[in] minc
@@ -216,9 +234,10 @@ double doindex(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct
  * \param[in] maxc
  * \param[in] offset
  * \param[in] vflag
+ * \param[in] rebuild_graph
  * \return double
  */
-double dolookup(struct sheet * sh, struct enode * val, int minr, int minc, int maxr, int maxc, int offset, int vflag) {
+double dolookup(struct sheet * sh, struct ent * ent, struct sheet * range_sh, struct enode * val, int minr, int minc, int maxr, int maxc, int offset, int vflag, int rebuild_graph) {
     double v, ret = (double) 0;
     int r, c;
     struct ent * p = (struct ent *) 0;
@@ -228,17 +247,17 @@ double dolookup(struct sheet * sh, struct enode * val, int minr, int minc, int m
     incr = vflag; incc = 1 - vflag;
     if (etype(val) == NUM) {
         cellerror = CELLOK;
-        v = eval(sh, NULL, val, 0);
+        v = eval(sh, ent, val, rebuild_graph);
         for (r = minr, c = minc; r <= maxr && c <= maxc; r+=incr, c+=incc) {
-            if ((p = *ATBL(sh, sh->tbl, r, c)) && p->flags & is_valid) {
+            if ((p = *ATBL(range_sh, range_sh->tbl, r, c)) && p->flags & is_valid) {
                 if (p->v <= v) {
                     fndr = incc ? (minr + offset) : r;
                     fndc = incr ? (minc + offset) : c;
-                    if (ISVALID(sh, fndr, fndc))
+                    if (ISVALID(range_sh, fndr, fndc))
                         if (p == NULL) // three lines added
                             cellerror = CELLINVALID;
                         else // useful when the lookup ends up in a cell with no value
-                            p = *ATBL(sh, sh->tbl, fndr, fndc);
+                            p = *ATBL(range_sh, range_sh->tbl, fndr, fndc);
                     else {
                         sc_error(" range specified to @[hv]lookup");
                         cellerror = CELLERROR;
@@ -253,14 +272,14 @@ double dolookup(struct sheet * sh, struct enode * val, int minr, int minc, int m
         }
     } else {
         cellerror = CELLOK;
-        s = seval(sh, NULL, val, 0);
+        s = seval(sh, ent, val, rebuild_graph);
         for (r = minr, c = minc; r <= maxr && c <= maxc; r+=incr, c+=incc) {
-            if ((p = *ATBL(sh, sh->tbl, r, c)) && p->label) {
+            if ((p = *ATBL(range_sh, range_sh->tbl, r, c)) && p->label) {
                 if (s && strcmp(p->label,s) == 0) {
                     fndr = incc ? (minr + offset) : r;
                     fndc = incr ? (minc + offset) : c;
-                    if (ISVALID(sh, fndr,fndc)) {
-                        p = *ATBL(sh, sh->tbl, fndr, fndc);
+                    if (ISVALID(range_sh, fndr,fndc)) {
+                        p = *ATBL(range_sh, range_sh->tbl, fndr, fndc);
                         if (p->cellerror)
                             cellerror = p->cellerror == CELLREF ? CELLREF : CELLINVALID;
                     } else {
