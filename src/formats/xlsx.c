@@ -273,7 +273,7 @@ void get_sheet_data(xmlDocPtr doc, xmlDocPtr doc_strings, xmlDocPtr doc_styles) 
                 (i_fmtid > 13 && i_fmtid < 18)) {
                     long l = strtol((char *) child_node->xmlChildrenNode->xmlChildrenNode->content, (char **) NULL, 10);
 
-                    swprintf(line_interp, FBUFLEN, L"let %s%d=%.15ld", coltoa(c), r, (l - 25568) * 86400 - get_conf_int("tm_gmtoff"));
+                    swprintf(line_interp, FBUFLEN, L"let %s%d=%.15ld", coltoa(c), r, (l - 25569) * 86400 - get_conf_int("tm_gmtoff"));
                     send_to_interp(line_interp);
                     struct ent * n = lookat(sh, r, c);
                     n->format = 0;
@@ -696,7 +696,7 @@ int export_xlsx(char * filename) {
                         strcpy(sc_format, st);
                         free(st);
                         format_set_num_format(format, sc_format);
-                        worksheet_write_number(worksheet, row-1, col, (((*pp)->v + get_conf_int("tm_gmtoff")) / 86400 + 25568) , format);
+                        worksheet_write_number(worksheet, row-1, col, (((*pp)->v + get_conf_int("tm_gmtoff")) / 86400 + 25569) , format);
 
                         // formula
                     } else if ((*pp) && (*pp)->expr && get_conf_int("xlsx_readformulas"))  {
