@@ -1,4 +1,3 @@
-
 #!/usr/bin/env -S bash
 ## SEE https://github.com/lehmannro/assert.sh for usage
 
