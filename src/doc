@@ -165,9 +165,8 @@ Commands for handling cell content:
 
      dr          Delete the current row.
      dc          Deletes the current column.
-                 Note: with dr, dc, sk and sh, the references to a deleted cell
-                 are replaced by @ref, and the ranges that include it are reduced.
-                 To keep those references, delete just the content with x.
+                 Note: formulas that refer to a deleted cell are modified.
+                 See REFERENCES IN FORMULAS below.
      .           Repeat the last normal mode command.
      -           Decrease a numeric value of the cell or range.
      +           Increase a numeric value of the cell or range.
@@ -1218,6 +1217,71 @@ Commands for handling cell content:
                 Note: USELOCALE has to be enabled during build.
     c-j         Auto-resize the selected column(s) to accommodate the widest
                 cells.
+
+==============================================================================
+&REFERENCES IN FORMULAS&
+
+    This is what happens with the references of the formulas after each command.
+    It is the same for the formulas of all the sheets, and u (undo) restores
+    all of them. In the examples, the cursor is in A2.
+
+ Commands that delete cells: dr, dc, sk and sh
+    A reference to a deleted cell is replaced by @ref, and the cell shows REF.
+    The cells that depend on it show REF too. The other references follow the
+    cells that are moved, and the ranges are reduced.
+
+                      before          after dr
+                      A2              @ref
+                      $A$2            @ref
+                      A2+B1           @ref+B1
+                      A3              A2
+                      @sum(A0:A4)     @sum(A0:A3)
+                      @sum(A2:A4)     @sum(A2:A3)
+                      @sum(A2:C2)     @ref
+
+    With sk and sh, if a range is wider or higher than the cells that are
+    shifted, it remains in the same place: after sk, @sum(A2:B4) does not
+    change.
+
+ Commands that insert cells: ir, ic, or, oc, sj and sl. Also yr or yc, and p
+    The references follow the cells that are moved. A range is extended if the
+    new cells are inside of it, but not if they are added after its last cell.
+
+                      before          after ir
+                      A2              A3
+                      $A$2            $A$3
+                      A1              A1
+                      @sum(A0:A4)     @sum(A0:A5)
+                      @sum(A2:A4)     @sum(A3:A5)
+
+    With sj and sl, just the ends of a range that are in the cells that are
+    shifted are moved: after sj, @sum(A2:B4) is @sum(A3:B4).
+
+ Commands that change the content: x, dd, and entering a new value
+    The references are not modified. To delete a cell without getting @ref in
+    the formulas that refer to it, use x.
+
+ Commands that copy formulas
+    The formulas that refer to the destination are not modified, except when p
+    inserts rows or columns. The references of the pasted formula are:
+
+      p , t , Pt      The same as in the original formula.
+      Pc , Tc , c     Adjusted to the new position, except what has a $.
+                      Example, copying one row down and one column to the right:
+                      A2 is B3, A$2 is B$2, $A2 is $A3, and $A$2 is $A$2.
+      Pv , Tv         None. Just the value is copied.
+
+    Note: dr and then p does not move a row. The references to its cells were
+    already replaced by @ref when it was deleted.
+
+ Commands for sheets
+      :renamesheet    The references are updated with the new name.
+      :delsheet       The sheet is not deleted if there are references to it
+                      in other sheets.
+      :delsheet!      Those references are replaced by @ref. It can't be undone.
+
+    In a range of other sheet, both ends are in the same one:
+    {"Sheet2"}!A0:A4 is the same as {"Sheet2"}!A0:{"Sheet2"}!A4
 
 ==============================================================================
 &MAPPING&
