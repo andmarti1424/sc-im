@@ -57,6 +57,7 @@
 #include "conf.h"
 #include "yank.h"
 #include "graph.h"
+#include "function.h"
 #include "xmalloc.h" // for scxfree
 
 #ifdef UNDO
@@ -369,7 +370,9 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
             GraphRemoveEdges(sh, lookat(sh, r, c));
     }
 
-    // paste each ent in yank list
+    // paste each ent in yank list. here they are evaluated just to have their dependencies
+    int autocalc = get_conf_int("autocalc");
+    if (autocalc) hold_external++;
     struct ent_ptr * yl_first = yl;
     while (yl != NULL) {
         if (yl->sheet == NULL) yl->sheet = roman->cur_sh;
@@ -410,13 +413,14 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
         yl = yl->next;
     }
 
+    if (autocalc) hold_external--;
+
     // eval again, once all the ents are in their place
     int i;
     for (i = 0; deps != NULL && i < deps->vf; i++) syncref(deps[i].sheet, deps[i].vp->expr);
     if (inserted) {
         // there might be ranges that include the new cells
-        rebuild_graph();
-        if (get_conf_int("autocalc")) EvalAll();
+        rebuild_graph_and_eval();
     } else if (get_conf_int("autocalc"))
         EvalList(sh, yl_first, diffr, diffc, type_paste == YANK_TRANSPOSE);
 

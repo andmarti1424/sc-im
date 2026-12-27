@@ -89,6 +89,7 @@ void EvalList(struct sheet * sh, struct ent_ptr * e_ori, int deltar, int deltac,
 void ents_that_depends_on_list(struct sheet * sh, struct ent_ptr * e_ori, int deltar,  int deltac, int transpose);
 int GraphIsReachable(vertexT * src, vertexT * dest, int back_dep);
 void rebuild_graph();
+void rebuild_graph_and_eval();
 
 void EvalAll();
 void EvalBottomUp();

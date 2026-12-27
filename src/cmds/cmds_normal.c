@@ -806,8 +806,7 @@ void do_normalmode(struct block * buf) {
                 del_selected_cells(sh);
             }
 
-            rebuild_graph();
-            if (get_conf_int("autocalc")) EvalAll();
+            rebuild_graph_and_eval();
             ui_update(TRUE);
             break;
             }
@@ -843,8 +842,7 @@ void do_normalmode(struct block * buf) {
 #ifdef UNDO
             end_undo_action();
 #endif
-            rebuild_graph();
-            if (get_conf_int("autocalc")) EvalAll();
+            rebuild_graph_and_eval();
             ui_update(TRUE);
             break;
             }
@@ -879,8 +877,7 @@ void do_normalmode(struct block * buf) {
 #ifdef UNDO
             end_undo_action();
 #endif
-            rebuild_graph();
-            if (get_conf_int("autocalc")) EvalAll();
+            rebuild_graph_and_eval();
             ui_update(TRUE);
             break;
             }

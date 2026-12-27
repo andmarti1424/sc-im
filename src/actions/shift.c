@@ -173,8 +173,7 @@ void shift(struct sheet * sh, int r, int c, int rf, int cf, wchar_t type) {
 
     // cells were moved, so the graph is not valid any more
     if (! roman->loading) {
-        rebuild_graph();
-        if (get_conf_int("autocalc")) EvalAll();
+        rebuild_graph_and_eval();
     }
     /* just for testing
     sync_refs();

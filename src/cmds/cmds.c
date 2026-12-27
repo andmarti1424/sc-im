@@ -64,6 +64,7 @@
 #ifdef UNDO
 #include "../undo.h"
 #include "../interp.h"
+#include "../function.h"
 #endif
 
 extern struct session * session;
@@ -348,7 +349,9 @@ void int_deletecol(struct sheet * sh, int col, int mult) {
         }*/
         erase_area(sh, 0, col, sh->maxrow, col, 0, 1); //important: this mark the ents as deleted
 
+        hold_external++; // all is evaluated again below
         rebuild_graph(); // Rebuild of graph is needed.
+        hold_external--;
         //But shouldn't! TODO
 
         // rebuild_graph can create cells in this column if a formula has a range that includes it
@@ -755,11 +758,9 @@ struct enode * copye(struct enode *e, struct sheet * sh, int Rdelta, int Cdelta,
                 ret->e.o.right = (struct enode *)0;
                 break;
             case '$':
-            case EXT:
                 ret->e.s = scxmalloc((unsigned) strlen(e->e.s)+1);
                 (void) strcpy(ret->e.s, e->e.s);
-                if (e->op == '$')    /* Drop through if ret->op is EXT */
-                    break;
+                break;
             default:
                 if (e->op == ERR_) {
                     //ret->e.o.left = NULL;
@@ -769,6 +770,14 @@ struct enode * copye(struct enode *e, struct sheet * sh, int Rdelta, int Cdelta,
                 }
                 ret->e.o.left = copye(e->e.o.left, e->e.v.sheet != NULL ? e->e.v.sheet : sh, Rdelta, Cdelta, r1, c1, r2, c2, special);
                 ret->e.o.right = copye(e->e.o.right, e->e.v.sheet != NULL ? e->e.v.sheet : sh, Rdelta, Cdelta, r1, c1, r2, c2, special);
+                // last result of @ext, that is used if external functions are disabled
+                if (e->op == EXT) {
+                    ret->e.o.s = NULL;
+                    if (e->e.o.s != NULL) {
+                        ret->e.o.s = scxmalloc((unsigned) strlen(e->e.o.s)+1);
+                        (void) strcpy(ret->e.o.s, e->e.o.s);
+                    }
+                }
                 break;
         }
         switch (ret->op) {
@@ -1114,7 +1123,9 @@ void int_deleterow(struct sheet * sh, int row, int mult) {
             sh->row_format[r] = sh->row_format[r+1];
         }
 
+        hold_external++; // all is evaluated again below
         rebuild_graph(); //TODO CHECK HERE WHY REBUILD IS NEEDED. See NOTE1 in shift.c
+        hold_external--;
         sync_refs(sh);
         EvalAll();
         if (sh->maxrow) sh->maxrow--;

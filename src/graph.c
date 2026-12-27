@@ -70,6 +70,8 @@
 #include "xmalloc.h"   // for scxfree
 #include "macros.h"
 #include "trigger.h"
+#include "function.h"
+#include "conf.h"
 
 extern jmp_buf fpe_save;
 extern int cellerror;    /* is there an error in this cell - TODO get rid of this */
@@ -771,6 +773,23 @@ void rebuild_graph() {
     }
     return;
 }
+
+/**
+ * \brief Rebuild the entire graph, and eval all the cells in order if autocalc is set
+ * \details External commands are run just once
+ * \return none
+ */
+void rebuild_graph_and_eval() {
+    int autocalc = get_conf_int("autocalc");
+    if (autocalc) hold_external++;
+    rebuild_graph();
+    if (autocalc) {
+        hold_external--;
+        EvalAll();
+    }
+    return;
+}
+
 
 /************************************************************
  * Here we have the depgraph evaluation functions

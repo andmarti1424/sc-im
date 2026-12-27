@@ -30,3 +30,4 @@ test29: references to deleted rows, columns and shifted cells are replaced by @r
 test30: references after inserting cells with sj and sl. ranges that are wider than what is shifted are not modified. (needs python3)
 test31: sort over examples/sc/sort.sc: empty cells, hidden rows, formulas, undo. (needs python3)
 test32: subtotal over examples/sc/subtotals.sc (issue 813): empty and numeric groups, formulas, undo. (needs python3)
+test33: @ext (issue 638): memory leaks when the formula is copied, last result, long commands, number of executions. (needs python3)

@@ -151,6 +151,7 @@
 #include "color.h"
 #include "curses.h"
 #include "conf.h"
+#include "function.h"
 #include "cmds/cmds.h"
 #include "marks.h"
 #include "actions/shift.h"
@@ -1276,11 +1277,13 @@ static void undo_one() {
 
     // if cells were moved, the order of the graph is not valid any more
     if (ul->range_shift != NULL) {
-        rebuild_graph();
-        if (get_conf_int("autocalc")) EvalAll();
+        rebuild_graph_and_eval();
     }
 
     // for every ent in added and removed, we reeval expression to update graph
+    // external commands are run when evaluating in order, below
+    int autocalc = get_conf_int("autocalc");
+    if (autocalc) hold_external++;
     struct ent_ptr * ie = ul->range_shift != NULL ? NULL : ul->added;
     while (ie != NULL) {
         struct ent * p;
@@ -1296,8 +1299,10 @@ static void undo_one() {
         ie = ie->next;
     }
 
+    if (autocalc) hold_external--;
+
     // once all the dependencies are in the graph, eval in order
-    if (ul->range_shift == NULL && get_conf_int("autocalc")) EvalEnts(ul->added, ul->removed);
+    if (ul->range_shift == NULL && autocalc) EvalEnts(ul->added, ul->removed);
 
     // Restores cursor position
     sh->currow = ori_currow;
@@ -1518,11 +1523,13 @@ static void redo_one() {
 
     // if cells were moved, the order of the graph is not valid any more
     if (ul->range_shift != NULL) {
-        rebuild_graph();
-        if (get_conf_int("autocalc")) EvalAll();
+        rebuild_graph_and_eval();
     }
 
     // for every ent in added and removed, we reeval expression to update graph
+    // external commands are run when evaluating in order, below
+    int autocalc = get_conf_int("autocalc");
+    if (autocalc) hold_external++;
     struct ent_ptr * ie = ul->range_shift != NULL ? NULL : ul->added;
     while (ie != NULL) {
         struct ent * p;
@@ -1538,8 +1545,10 @@ static void redo_one() {
         ie = ie->next;
     }
 
+    if (autocalc) hold_external--;
+
     // once all the dependencies are in the graph, eval in order
-    if (ul->range_shift == NULL && get_conf_int("autocalc")) EvalEnts(ul->added, ul->removed);
+    if (ul->range_shift == NULL && autocalc) EvalEnts(ul->added, ul->removed);
 
     // Restores cursor position
     sh->currow = ori_currow;

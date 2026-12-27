@@ -925,8 +925,11 @@ char * dofmt(char * fmtstr, double v) {
  * \param[in] se
  * \return char *
  */
+int hold_external = 0; // see hold_external in function.h
+
 char * doext(struct sheet * sh, struct ent * ent, struct enode *se) {
-    char buff[FBUFLEN];        /* command line/return, not permanently alloc */
+    char buff[FBUFLEN];        /* return of the command, not permanently alloc */
+    char * cmdline;
     char * command;
     double value;
 
@@ -935,7 +938,10 @@ char * doext(struct sheet * sh, struct ent * ent, struct enode *se) {
      * may evaluate this cell before its inputs (stale values on load) */
     command = seval(sh, ent, se->e.o.left, 0);
     value = eval(sh, ent, se->e.o.right, 0);
-    if ( ! get_conf_int("external_functions") ) {
+    if (hold_external) {
+        // it is evaluated just to know what it depends on. the last result is used
+        if (command) scxfree(command);
+    } else if ( ! get_conf_int("external_functions") ) {
         sc_error("Warning: external functions disabled; using %s value",
         (se->e.o.s && *se->e.o.s) ? "previous" : "null");
 
@@ -948,14 +954,17 @@ char * doext(struct sheet * sh, struct ent * ent, struct enode *se) {
         } else {
             FILE *pp;
 
-            (void) sprintf(buff, "%s %g", command, value); /* build cmd line */
+            /* build cmd line. it can have any length */
+            int len = snprintf(NULL, 0, "%s %g", command, value) + 1;
+            cmdline = scxmalloc((size_t) len);
+            (void) snprintf(cmdline, len, "%s %g", command, value);
             scxfree(command);
 
             sc_info("Running external function...");
             //(void) refresh();
 
-            if ((pp = popen(buff, "r")) == (FILE *) NULL) {    /* run it */
-                sc_error("Warning: running \"%s\" failed", buff);
+            if ((pp = popen(cmdline, "r")) == (FILE *) NULL) {    /* run it */
+                sc_error("Warning: running \"%.200s\" failed", cmdline);
                 cellerror = CELLERROR;
             } else {
                 if (fgets(buff, sizeof(buff)-1, pp) == NULL) {    /* one line */
@@ -976,6 +985,7 @@ char * doext(struct sheet * sh, struct ent * ent, struct enode *se) {
                 (void) pclose(pp);
 
             } /* else */
+            scxfree(cmdline);
         } /* else */
     } /* else */
     if (se->e.o.s)
