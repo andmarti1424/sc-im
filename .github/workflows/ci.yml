@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - run: sudo apt update && sudo apt install -y valgrind bison util-linux
+      - run: sudo apt update && sudo apt install -y valgrind bison util-linux libxml2-dev libzip-dev libxlsxwriter-dev
 
       - run: make -C src
         env:
