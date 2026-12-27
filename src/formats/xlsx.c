@@ -235,6 +235,7 @@ void get_sheet_data(xmlDocPtr doc, xmlDocPtr doc_strings, xmlDocPtr doc_styles) 
                 strFormatCode = get_xlsx_number_format_by_id(doc_styles, i_fmtid);
                 if (strFormatCode != NULL && ! strcmp(strFormatCode, "General")) i_fmtid = 0;
                 else if (strFormatCode != NULL && str_in_str(strFormatCode, "/") != -1) i_fmtid = 14;
+                xmlFree(strFormatCode);
             }
 
             // string
@@ -512,7 +513,8 @@ int open_xlsx(char * fname, char * encoding) {
             LIBXML_TEST_VERSION
 
             // parse the file and get the DOM
-            doc_strings = xmlReadMemory(strings, sb_strings.size, "noname.xml", NULL, XML_PARSE_NOBLANKS);
+            if (strings != NULL) // some files may not have strings
+                doc_strings = xmlReadMemory(strings, sb_strings.size, "noname.xml", NULL, XML_PARSE_NOBLANKS);
             doc_styles = xmlReadMemory(styles, sb_styles.size, "noname.xml", NULL, XML_PARSE_NOBLANKS);
             doc = xmlReadMemory(sheet, sb_sheet.size, "noname.xml", NULL, XML_PARSE_NOBLANKS);
 
