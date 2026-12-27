@@ -603,9 +603,7 @@ command:
                                        if (strlen($3) != 1 || ($3[0] != 'h' && $3[0] != 'j' && $3[0] != 'k' && $3[0] != 'l')) {
                                            sc_error("wrong parameter for shift command");
                                        } else {
-                                           wchar_t wstr[2] = L"";
-                                           swprintf(wstr, BUFFERSIZE, L"%c", $3[0]);
-                                           shift(sh, $2.left.vp->row, $2.left.vp->col, $2.right.vp->row, $2.right.vp->col, wstr[0]);
+                                           shift(sh, $2.left.vp->row, $2.left.vp->col, $2.right.vp->row, $2.right.vp->col, (wchar_t) $3[0]);
                                        }
                                        scxfree($3);
                                      }

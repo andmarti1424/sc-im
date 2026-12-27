@@ -80,7 +80,7 @@ void getnum(struct sheet * sh, int r0, int c0, int rn, int cn, FILE * fd) {
             p = *pp;
             if (p) {
                 if (p->cellerror) {
-                    sprintf(line, "%s", (*pp)->cellerror == CELLERROR ?  "ERROR" : "INVALID");
+                    sprintf(line, "%s", (*pp)->cellerror == CELLERROR ? "ERROR" : (*pp)->cellerror == CELLREF ? "REF" : "INVALID");
                 } else if (p->flags & is_valid) {
                     sprintf(line, "%.15g", p->v);
                 }

@@ -104,6 +104,7 @@ void center(struct sheet * sh, int sr, int sc, int er, int ec);
 void doformat(struct sheet * sh, int c1, int c2, int w, int p, int r);
 void dorowformat(struct sheet * sh, int r, unsigned char size);
 int etype(struct enode *e);
+void fix_refs_to_deleted(struct sheet * sh, int r1, int c1, int r2, int c2, int up);
 void empty_cell(struct sheet * sh, int row, int col);
 void erase_area(struct sheet * sh, int sr, int sc, int er, int ec, int ignorelock, int mark_as_deleted);
 void auto_fit(struct sheet * sh, int ci, int cf, int min);

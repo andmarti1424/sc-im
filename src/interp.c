@@ -150,7 +150,7 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
             num = eval(sh, ent, e->e.o.left, rebuild_graph);
             denom = eval(sh, ent, e->e.o.right, rebuild_graph);
             if (cellerror) {
-                cellerror = CELLINVALID;
+                if (cellerror != CELLREF) cellerror = CELLINVALID;
                 return ((double) 0);
             } else
             if (denom)
@@ -301,7 +301,8 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
             }
 
             if (vp->cellerror) {
-                cellerror = CELLINVALID;
+                // @ref propagates
+                cellerror = vp->cellerror == CELLREF ? CELLREF : CELLINVALID;
             }
 
             if (vp->cellerror == CELLERROR) {
@@ -1328,7 +1329,7 @@ void str_search(struct sheet * sh, char * s, int firstrow, int firstcol, int las
             *line = '\0';
             if (p) {
                 if (p->cellerror)
-                    sprintf(line, "%s", p->cellerror == CELLERROR ?  "ERROR" : "INVALID");
+                    sprintf(line, "%s", p->cellerror == CELLERROR ? "ERROR" : p->cellerror == CELLREF ? "REF" : "INVALID");
                 else if (p->flags & is_valid) {
                     if (p->format) {
                         if (*(p->format) == ctl('d')) {
@@ -1977,6 +1978,89 @@ void remove_sheet_refs(struct enode * e, struct sheet * sh) {
 
     remove_sheet_refs(e->e.o.right, sh);
     return;
+}
+
+
+/**
+ * \brief Fix an end of a range when cells are going to be deleted
+ * \param[in] p end of the range
+ * \param[in] o the other end
+ * \param[in] sh sheet of the range
+ * \param[in] r1 cells to delete
+ * \param[in] c1
+ * \param[in] r2
+ * \param[in] c2
+ * \param[in] up set if the cells below are moved up. If not, the ones at the right are moved to the left
+ * \return ent for that end
+ */
+static struct ent * fix_range_end(struct ent * p, struct ent * o, struct sheet * sh, int r1, int c1, int r2, int c2, int up) {
+    if (up) {
+        if (p->col < c1 || p->col > c2 || p->row < r1) return p;        // this cell remains in its place
+        if (o->col < c1 || o->col > c2)                                 // the range is wider than what is moved,
+            return lookat(sh, p->row + r2 - r1 + 1, p->col);            // so it has to remain in its place
+        if (p->row > r2) return p;                                      // it is moved
+        return lookat(sh, o->row > r2 ? r2 + 1 : r1 - 1, p->col);       // it is deleted: use the closest one
+    }
+    if (p->row < r1 || p->row > r2 || p->col < c1) return p;
+    if (o->row < r1 || o->row > r2) return lookat(sh, p->row, p->col + c2 - c1 + 1);
+    if (p->col > c2) return p;
+    return lookat(sh, p->row, o->col > c2 ? c2 + 1 : c1 - 1);
+}
+
+
+/**
+ * \brief Fix the references of an expression to cells that are about to be deleted
+ * \details It has to be called before the cells are deleted and the other ones are moved.
+ * A reference to one of the cells, or to a range that has just those cells, is
+ * replaced with @ref. A range that has others is reduced.
+ * \param[in] e expression
+ * \param[in] sh sheet of the cells to delete
+ * \param[in] r1 cells to delete
+ * \param[in] c1
+ * \param[in] r2
+ * \param[in] c2
+ * \param[in] up set if the cells below are moved up. If not, the ones at the right are moved to the left
+ * \return none
+ */
+void remove_range_refs(struct enode * e, struct sheet * sh, int r1, int c1, int r2, int c2, int up) {
+#define DELETED(p) ((p)->row >= r1 && (p)->row <= r2 && (p)->col >= c1 && (p)->col <= c2)
+    if (e == NULL) return;
+
+    switch (e->op) {
+        case O_CONST:
+        case O_SCONST:
+        case ERR_:
+        case REF_:
+            return;
+        case O_VAR:
+            if (e->e.v.vf & GET_ENT) remove_range_refs(e->e.v.expr, sh, r1, c1, r2, c2, up);
+            else if (e->e.v.sheet == sh && e->e.v.vp != NULL && DELETED(e->e.v.vp)) set_ref_error(e);
+            return;
+    }
+
+    // as in remove_sheet_refs, functions over a range have it on the left
+    struct enode * range = e->op & REDUCE ? e : e->e.o.left;
+    if (range != NULL && range->op & REDUCE) {
+        struct ent_ptr * left = &(range->e.r.left), * right = &(range->e.r.right);
+        if (left->vf & GET_ENT || right->vf & GET_ENT) {
+            if (left->vf & GET_ENT) remove_range_refs(left->expr, sh, r1, c1, r2, c2, up);
+            if (right->vf & GET_ENT) remove_range_refs(right->expr, sh, r1, c1, r2, c2, up);
+        } else if (left->sheet == sh) {
+            struct ent * l = left->vp, * r = right->vp;
+            if (DELETED(l) && DELETED(r)) {
+                set_ref_error(e);
+                return;
+            }
+            left->vp = fix_range_end(l, r, sh, r1, c1, r2, c2, up);
+            right->vp = fix_range_end(r, l, sh, r1, c1, r2, c2, up);
+        }
+        if (range == e) return;
+    } else
+        remove_range_refs(e->e.o.left, sh, r1, c1, r2, c2, up);
+
+    remove_range_refs(e->e.o.right, sh, r1, c1, r2, c2, up);
+    return;
+#undef DELETED
 }
 
 

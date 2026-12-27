@@ -206,6 +206,35 @@ void syncref(struct sheet * sh, struct enode * e) {
 
 
 /**
+ * \brief Fix the references to cells that are about to be deleted, in all the sheets
+ * \param[in] sh sheet of the cells to delete
+ * \param[in] r1 cells to delete
+ * \param[in] c1
+ * \param[in] r2
+ * \param[in] c2
+ * \param[in] up set if the cells below are moved up. If not, the ones at the right are moved to the left
+ * \return none
+ */
+void fix_refs_to_deleted(struct sheet * sh, int r1, int c1, int r2, int c2, int up) {
+    int r, c;
+    struct sheet * s;
+    for (s = session->cur_doc->first_sh; s != NULL; s = s->next) {
+        // fixing a range can add a cell after the last one
+        int maxrow = s->maxrow, maxcol = s->maxcol;
+        for (r = 0; r <= maxrow; r++)
+            for (c = 0; c <= maxcol; c++) {
+                struct ent * p = *ATBL(s, s->tbl, r, c);
+                if (p == NULL || p->expr == NULL) continue;
+                // the content of what is deleted does not matter
+                if (s == sh && r >= r1 && r <= r2 && c >= c1 && c <= c2) continue;
+                remove_range_refs(p->expr, sh, r1, c1, r2, c2, up);
+            }
+    }
+    return;
+}
+
+
+/**
  * \brief deletecol()
  *
  * \param[in] struct sheet * sh
@@ -246,6 +275,7 @@ void deletecol(struct sheet * sh, int col, int mult) {
     if (! roman->loading) yank_area(sh, 0, col, sh->maxrow, col + mult - 1, 'c', mult);
 
     // do the job
+    fix_refs_to_deleted(sh, 0, col, sh->maxrow, col + mult - 1, 0);
     int_deletecol(sh, col, mult);
 
     // if (get_conf_int("autocalc")) EvalAll();
@@ -1007,6 +1037,7 @@ void deleterow(struct sheet * sh, int row, int mult) {
     if (! roman->loading) yank_area(sh, row, 0, row + mult - 1, sh->maxcol, 'r', mult);
 
     // do the job
+    fix_refs_to_deleted(sh, row, 0, row + mult - 1, sh->maxcol, 1);
     int_deleterow(sh, row, mult);
 
     //flush_saved(); // we have to flush only at exit. this is in case we want to UNDO
@@ -1037,23 +1068,12 @@ void deleterow(struct sheet * sh, int row, int mult) {
  */
 void int_deleterow(struct sheet * sh, int row, int mult) {
     struct ent ** pp;
-    struct ent * q;
     int r, c;
 
     //if (sh->currow > sh->maxrow) return;
 
     while (mult--) {
-        // we need to decrease row of the row that we delete if
-        // other cells refers to this one.
-        for (c = 0; c < sh->maxcols; c++) {
-            if (row <= sh->maxrow) {
-                pp = ATBL(sh, sh->tbl, row, c);
-                if ((q = *ATBL(sh, sh->tbl, row, c)) != NULL && q->row > 0) q->row--;
-            }
-        }
-        sync_refs(sh);
-
-        // and after that the erase_area of the deleted row
+        // erase_area of the deleted row
         erase_area(sh, row, 0, row, sh->maxcol, 0, 1); //important: this mark the ents as deleted
 
         // and we decrease ->row of all rows after the deleted one

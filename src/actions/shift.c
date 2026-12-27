@@ -74,6 +74,7 @@ extern struct session * session;
 
 void shift(struct sheet * sh, int r, int c, int rf, int cf, wchar_t type) {
     struct roman * roman = session->cur_doc;
+    if (cmd_multiplier < 1) cmd_multiplier = 1; // it is not set when using the shift command
     if (cf - 1 + cmd_multiplier >= sh->maxcols && type == L'h') {
         sc_error("current column + multiplier exceeds max column. Nothing changed");
         return;
@@ -104,10 +105,12 @@ void shift(struct sheet * sh, int r, int c, int rf, int cf, wchar_t type) {
             yank_area(sh, r, c, rf + (rf-r+1) * (cmd_multiplier - 1), cf, 'a', cmd_multiplier); // keep ents in yanklist for sk
 #ifdef UNDO
             ents_that_depends_on_range(sh, r, c, rf + (rf-r+1) * (cmd_multiplier - 1), cf);
-            ents_that_refer_to_range(sh, r, c, rf + (rf-r+1) * (cmd_multiplier - 1), cf);
+            // all the ones below are needed, since ranges that are wider than this one are modified too
+            ents_that_refer_to_range(sh, r, c, sh->maxrow, cf);
             copy_to_undostruct(sh, r, c, rf + (rf-r+1) * (cmd_multiplier - 1), cf, UNDO_DEL, HANDLE_DEPS, NULL);
             save_undo_range_shift(-cmd_multiplier, 0, r, c, rf + (rf-r+1) * (cmd_multiplier - 1), cf);
 #endif
+            fix_refs_to_deleted(sh, r, c, rf + (rf-r+1) * (cmd_multiplier - 1), cf, 1);
             while (ic--) shift_range(sh, -ic, 0, r, c, rf, cf);
             if (get_conf_int("autocalc") && ! roman->loading) EvalAll();
 #ifdef UNDO
@@ -121,10 +124,12 @@ void shift(struct sheet * sh, int r, int c, int rf, int cf, wchar_t type) {
 #ifdef UNDO
             // here we save in undostruct, all the ents that depends on the deleted one (before change)
             ents_that_depends_on_range(sh, r, c, rf, cf + (cf-c+1) * (cmd_multiplier - 1));
-            ents_that_refer_to_range(sh, r, c, rf, cf + (cf-c+1) * (cmd_multiplier - 1));
+            // all the ones at the right are needed, since ranges that are higher than this one are modified too
+            ents_that_refer_to_range(sh, r, c, rf, sh->maxcol);
             copy_to_undostruct(sh, r, c, rf, cf + (cf-c+1) * (cmd_multiplier - 1), UNDO_DEL, HANDLE_DEPS, NULL);
             save_undo_range_shift(0, -cmd_multiplier, r, c, rf, cf + (cf-c+1) * (cmd_multiplier - 1));
 #endif
+            fix_refs_to_deleted(sh, r, c, rf, cf + (cf-c+1) * (cmd_multiplier - 1), 0);
             while (ic--) shift_range(sh, 0, -ic, r, c, rf, cf);
 
             if (get_conf_int("autocalc") && ! roman->loading) EvalAll();

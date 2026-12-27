@@ -165,6 +165,9 @@ Commands for handling cell content:
 
      dr          Delete the current row.
      dc          Deletes the current column.
+                 Note: with dr, dc, sk and sh, the references to a deleted cell
+                 are replaced by @ref, and the ranges that include it are reduced.
+                 To keep those references, delete just the content with x.
      .           Repeat the last normal mode command.
      -           Decrease a numeric value of the cell or range.
      +           Increase a numeric value of the cell or range.

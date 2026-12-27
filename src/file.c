@@ -1856,7 +1856,7 @@ void export_latex(char * fname, int r0, int c0, int rn, int cn, int verbose) {
                 char *s;
                 if ((*pp)->flags & is_valid) {
                     if ((*pp)->cellerror) {
-                        (void) fprintf (f, "%*s", roman->cur_sh->fwidth[col], ((*pp)->cellerror == CELLERROR ? "ERROR" : "INVALID"));
+                        (void) fprintf (f, "%*s", roman->cur_sh->fwidth[col], ((*pp)->cellerror == CELLERROR ? "ERROR" : (*pp)->cellerror == CELLREF ? "REF" : "INVALID"));
                     } else if ((*pp)->format) {
                         char field[FBUFLEN];
                         if (*((*pp)->format) == ctl('d')) {
@@ -1962,7 +1962,7 @@ int export_delim(char * fname, char coldelim, int r0, int c0, int rn, int cn, in
                 char * s;
                 if ((*pp)->flags & is_valid) {
                     if ((*pp)->cellerror) {
-                        (void) fprintf (f, "%*s", sh->fwidth[col], ((*pp)->cellerror == CELLERROR ? "ERROR" : "INVALID"));
+                        (void) fprintf (f, "%*s", sh->fwidth[col], ((*pp)->cellerror == CELLERROR ? "ERROR" : (*pp)->cellerror == CELLREF ? "REF" : "INVALID"));
                     } else if ((*pp)->format) {
                         if (*((*pp)->format) == 'd') {  // Date format
                             time_t v = (time_t) ((*pp)->v);
