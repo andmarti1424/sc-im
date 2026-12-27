@@ -1498,6 +1498,11 @@ expr_list:     e                  { $$ = new(ELIST, ENULL, $1); }
 range:   var ':' var              {
                                     $$.left = $1;
                                     $$.right = $3;
+                                    // both ends of a range are in the same sheet: {"Sheet2"}!A0:B5
+                                    if ($1.sheet != NULL && $3.sheet != $1.sheet && ! ($3.vf & GET_ENT)) {
+                                        $$.right.vp = lookat($1.sheet, $3.vp->row, $3.vp->col);
+                                        $$.right.sheet = $1.sheet;
+                                    }
                                   }
     |    RANGE                    { $$ = $1; }
 

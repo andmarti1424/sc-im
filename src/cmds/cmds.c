@@ -63,6 +63,7 @@
 #include "../graph.h"
 #ifdef UNDO
 #include "../undo.h"
+#include "../interp.h"
 #endif
 
 extern struct session * session;
@@ -128,7 +129,8 @@ void flush_saved() {
 
 /**
  * \brief sync_refs()
- * \details Used to remove references to deleted struct ents.
+ * \details Used to remove references to deleted struct ents of a sheet.
+ * All sheets are checked, since the formulas of any of them can refer to this one.
  * \details Note that the deleted structure must still be hanging
  * around before the call, but not referenced by an entry in tbl.
  * \return none
@@ -137,11 +139,14 @@ void flush_saved() {
 void sync_refs(struct sheet * sh) {
     int i, j;
     struct ent * p;
-    for (i=0; i <= sh->maxrow; i++)
-        for (j=0; j <= sh->maxcol; j++)
-            if ( (p = *ATBL(sh, sh->tbl, i, j)) && p->expr ) {
-                syncref(sh, p->expr);
-            }
+    struct sheet * s;
+    for (s = session->cur_doc->first_sh; s != NULL; s = s->next) {
+        for (i=0; i <= s->maxrow; i++)
+            for (j=0; j <= s->maxcol; j++)
+                if ( (p = *ATBL(s, s->tbl, i, j)) && p->expr && (s == sh || refers_to_sheet(p->expr, sh))) {
+                    syncref(s, p->expr);
+                }
+    }
     return;
 }
 
@@ -173,10 +178,8 @@ void syncref(struct sheet * sh, struct enode * e) {
         e->e.o.right = NULL;
         return;
     } else if (e->op & REDUCE) {
-        //e->e.r.right.vp = lookat(e->e.r.right.sheet, e->e.r.right.vp->row, e->e.r.right.vp->col);
-        e->e.r.right.vp = lookat(sh, e->e.r.right.vp->row, e->e.r.right.vp->col);
-        // e->e.r.left.vp = lookat(e->e.r.left.sheet, e->e.r.left.vp->row, e->e.r.left.vp->col);
-        e->e.r.left.vp = lookat(sh, e->e.r.left.vp->row, e->e.r.left.vp->col);
+        e->e.r.right.vp = lookat(e->e.r.right.sheet != NULL ? e->e.r.right.sheet : sh, e->e.r.right.vp->row, e->e.r.right.vp->col);
+        e->e.r.left.vp = lookat(e->e.r.left.sheet != NULL ? e->e.r.left.sheet : sh, e->e.r.left.vp->row, e->e.r.left.vp->col);
     } else {
         switch (e->op) {
         case 'v':
@@ -227,6 +230,7 @@ void deletecol(struct sheet * sh, int col, int mult) {
     create_undo_action();
     // here we save in undostruct, all the ents that depends on the deleted one (before change)
     ents_that_depends_on_range(sh, 0, col, sh->maxrow, col - 1 + mult);
+    ents_that_refer_to_range(sh, 0, col, sh->maxrow, col - 1 + mult);
     copy_to_undostruct(sh, 0, col, sh->maxrow, col - 1 + mult, UNDO_DEL, HANDLE_DEPS, NULL);
     save_undo_range_shift(0, -mult, 0, col, sh->maxrow, col - 1 + mult);
 
@@ -234,7 +238,6 @@ void deletecol(struct sheet * sh, int col, int mult) {
     for (i=col; i < col + mult; i++) {
         add_undo_col_format(i, 'R', sh->fwidth[i], sh->precision[i], sh->realfmt[i]);
         if (sh->col_hidden[i]) undo_hide_show(-1, i, 's', 1);
-        else undo_hide_show(-1, i, 'h', 1);
         // TODO undo col_frozen
     }
 #endif
@@ -294,6 +297,13 @@ void int_deletecol(struct sheet * sh, int col, int mult) {
 
         rebuild_graph(); // Rebuild of graph is needed.
         //But shouldn't! TODO
+
+        // rebuild_graph can create cells in this column if a formula has a range that includes it
+        for (r = 0; r <= sh->maxrow; r++) {
+            pp = ATBL(sh, sh->tbl, r, col);
+            if (*pp != NULL) mark_ent_as_deleted(*pp, TRUE);
+            *pp = NULL;
+        }
 
         // Copy references from right column cells to left column (which gets removed)
         for (r = 0; r <= sh->maxrow; r++) {
@@ -498,6 +508,24 @@ int etype(struct enode *e) {
 
 
 /**
+ * \brief Remove the content of a cell
+ * \details The ent is kept, since the formulas of other cells can refer to it.
+ * \param[in] sh
+ * \param[in] row
+ * \param[in] col
+ * \return none
+ */
+void empty_cell(struct sheet * sh, int row, int col) {
+    struct ent * p = *ATBL(sh, sh->tbl, row, col);
+    if (p == NULL) return;
+    if (p->expr) GraphRemoveEdges(sh, p);
+    clearent(p);
+    cleanent(p);
+    return;
+}
+
+
+/**
  * \brief TODO Write a brief function description
  * \details ignorelock is used when sorting so that locked cells
  * can still be sorted
@@ -565,6 +593,20 @@ void erase_area(struct sheet * sh, int sr, int sc, int er, int ec, int ignoreloc
 
 
 /**
+ * \brief Get the ent that a copied expression has to refer to
+ * \details The expressions kept in the undo list (special == 2) refer to
+ * positions, since the cells can be moved, deleted or replaced after that.
+ * \return pointer to ent
+ */
+static struct ent * copye_ent(struct sheet * sh, int row, int col, int special) {
+#ifdef UNDO
+    if (special == 2) return undo_position(row, col);
+#endif
+    return lookat(sh, row, col);
+}
+
+
+/**
  * \brief copye()
  * \details Function used to get a copy of an expression.
  * \param[in] e: expression to be copied
@@ -596,12 +638,12 @@ struct enode * copye(struct enode *e, struct sheet * sh, int Rdelta, int Cdelta,
         ret->e.r.right.expr = e->e.r.right.expr ? copye(e->e.r.right.expr, e->e.r.right.sheet != NULL ? e->e.r.right.sheet : sh , Rdelta, Cdelta, r1, c1, r2, c2, special) : NULL; // important to initialize
         newrow = e->e.r.left.vf & FIX_ROW || e->e.r.left.vp->row < r1 || e->e.r.left.vp->row > r2 || e->e.r.left.vp->col < c1 || e->e.r.left.vp->col > c2 ?  e->e.r.left.vp->row : special == 1 ? r1 + Rdelta + e->e.r.left.vp->col - c1 : e->e.r.left.vp->row + Rdelta;
         newcol = e->e.r.left.vf & FIX_COL || e->e.r.left.vp->row < r1 || e->e.r.left.vp->row > r2 || e->e.r.left.vp->col < c1 || e->e.r.left.vp->col > c2 ?  e->e.r.left.vp->col : special == 1 ? c1 + Cdelta + e->e.r.left.vp->row - r1 : e->e.r.left.vp->col + Cdelta;
-        ret->e.r.left.vp = lookat(sh, newrow, newcol);
+        ret->e.r.left.vp = copye_ent(e->e.r.left.sheet != NULL ? e->e.r.left.sheet : sh, newrow, newcol, special);
         ret->e.r.left.vf = e->e.r.left.vf;
         ret->e.r.left.sheet = e->e.r.left.sheet;
         newrow = e->e.r.right.vf & FIX_ROW || e->e.r.right.vp->row < r1 || e->e.r.right.vp->row > r2 || e->e.r.right.vp->col < c1 || e->e.r.right.vp->col > c2 ?  e->e.r.right.vp->row : special == 1 ? r1 + Rdelta + e->e.r.right.vp->col - c1 : e->e.r.right.vp->row + Rdelta;
         newcol = e->e.r.right.vf & FIX_COL || e->e.r.right.vp->row < r1 || e->e.r.right.vp->row > r2 || e->e.r.right.vp->col < c1 || e->e.r.right.vp->col > c2 ?  e->e.r.right.vp->col : special == 1 ? c1 + Cdelta + e->e.r.right.vp->row - r1 : e->e.r.right.vp->col + Cdelta;
-        ret->e.r.right.vp = lookat(sh, newrow, newcol);
+        ret->e.r.right.vp = copye_ent(e->e.r.right.sheet != NULL ? e->e.r.right.sheet : sh, newrow, newcol, special);
         ret->e.r.right.vf = e->e.r.right.vf;
         ret->e.r.right.sheet = e->e.r.right.sheet;
     } else {
@@ -644,7 +686,7 @@ struct enode * copye(struct enode *e, struct sheet * sh, int Rdelta, int Cdelta,
                         newrow = e->e.v.vf & FIX_ROW || e->e.v.vp->row < r1 || e->e.v.vp->row > r2 || e->e.v.vp->col < c1 || e->e.v.vp->col > c2 ?  e->e.v.vp->row : special == 1 ? r1 + Rdelta + e->e.v.vp->col - c1 : e->e.v.vp->row + Rdelta;
                         newcol = e->e.v.vf & FIX_COL || e->e.v.vp->row < r1 || e->e.v.vp->row > r2 || e->e.v.vp->col < c1 || e->e.v.vp->col > c2 ?  e->e.v.vp->col : special == 1 ? c1 + Cdelta + e->e.v.vp->row - r1 : e->e.v.vp->col + Cdelta;
                     }
-                    ret->e.v.vp = lookat(e->e.v.sheet != NULL ? e->e.v.sheet : sh, newrow, newcol);
+                    ret->e.v.vp = copye_ent(e->e.v.sheet != NULL ? e->e.v.sheet : sh, newrow, newcol, special);
                     ret->e.v.vf = e->e.v.vf;
                     ret->e.v.sheet = e->e.v.sheet;
                     break;
@@ -950,6 +992,7 @@ void deleterow(struct sheet * sh, int row, int mult) {
     create_undo_action();
     // here we save in undostruct, all the ents that depends on the deleted one (before change)
     ents_that_depends_on_range(sh, row, 0, row + mult - 1, sh->maxcol);
+    ents_that_refer_to_range(sh, row, 0, row + mult - 1, sh->maxcol);
     copy_to_undostruct(sh, row, 0, row + mult - 1, sh->maxcol, UNDO_DEL, HANDLE_DEPS, NULL);
     save_undo_range_shift(-mult, 0, row, 0, row - 1 + mult, sh->maxcol);
     int i;

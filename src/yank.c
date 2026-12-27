@@ -271,6 +271,7 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
     struct ent_ptr * yll = yl;
     int diffr = 0, diffc = 0 , ignorelock = 0;
     int r, c;
+    int inserted = 0; // set if rows or columns were inserted to paste over them
 
     extern struct ent_ptr * deps;
     if (yl->sheet == NULL) yl->sheet = roman->cur_sh;
@@ -294,9 +295,7 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
 
     } else if (type_of_yank == YANK_ROW && sh == yl->sheet) {             // paste row
         int c = yank_arg;
-#ifdef UNDO
-        copy_to_undostruct(sh, sh->currow + ! above, 0, sh->currow + ! above - 1 + yank_arg, sh->maxcol, UNDO_DEL, IGNORE_DEPS, NULL);
-#endif
+        inserted = 1;
         while (c--) above ? insert_row(sh, 0) : insert_row(sh, 1);
         if (! above) sh->currow = forw_row(sh, 1)->row;                   // paste below
         diffr = sh->currow - yl->vp->row;
@@ -308,9 +307,7 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
 
     } else if (type_of_yank == YANK_COL) {             // paste col
         int c = yank_arg;
-#ifdef UNDO
-        copy_to_undostruct(sh, 0, sh->curcol + above, sh->maxrow, sh->curcol + above - 1 + yank_arg, UNDO_DEL, IGNORE_DEPS, NULL);
-#endif
+        inserted = 1;
         while (c--) above ? insert_col(sh, 1) : insert_col(sh, 0);        // insert cols to the right if above or to the left
         diffr = yl->vp->row;
         diffc = sh->curcol - yl->vp->col;
@@ -361,11 +358,13 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
     for (yll = yl; yll != NULL; yll = yll->next) {
         paste_position(yll->vp, diffr, diffc, type_paste, &r, &c);
 #ifdef UNDO
-        copy_cell_to_undostruct(y_cells++, sh, lookat(sh, r, c), UNDO_DEL);
+        // the cells that were inserted did not exist before
+        if (! inserted) copy_cell_to_undostruct(y_cells++, sh, lookat(sh, r, c), UNDO_DEL);
 #endif
-        if (type_paste == YANK_RANGE || type_paste == YANK_SORT || type_paste == YANK_TRANSPOSE)
-            erase_area(sh, r, c, r, c, ignorelock, 0);
-        else if (type_paste != YANK_FORMAT)
+        if (type_paste == YANK_RANGE || type_paste == YANK_SORT || type_paste == YANK_TRANSPOSE) {
+            // the ent is kept, since the formulas of other cells can refer to it
+            if (ignorelock || ! any_locked_cells(sh, r, c, r, c)) empty_cell(sh, r, c);
+        } else if (type_paste != YANK_FORMAT)
             GraphRemoveEdges(sh, lookat(sh, r, c));
     }
 
@@ -413,7 +412,12 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
     // eval again, once all the ents are in their place
     int i;
     for (i = 0; deps != NULL && i < deps->vf; i++) syncref(deps[i].sheet, deps[i].vp->expr);
-    if (get_conf_int("autocalc")) EvalList(sh, yl_first, diffr, diffc, type_paste == YANK_TRANSPOSE);
+    if (inserted) {
+        // there might be ranges that include the new cells
+        rebuild_graph();
+        if (get_conf_int("autocalc")) EvalAll();
+    } else if (get_conf_int("autocalc"))
+        EvalList(sh, yl_first, diffr, diffc, type_paste == YANK_TRANSPOSE);
 
 #ifdef UNDO
     for (yll = yl_first; yll != NULL; yll = yll->next) {

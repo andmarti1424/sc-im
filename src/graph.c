@@ -672,6 +672,38 @@ void ents_that_depends_on_range(struct sheet * sh, int r1, int c1, int r2, int c
 
 
 /**
+ * \brief Add to deps the ents whose expression refers directly to a range
+ * \details Not all of them are in the graph: an example is @rows, or the part
+ * of an @if that was not evaluated. It has to be called after
+ * ents_that_depends_on_range(), and it is needed when the cells of
+ * the range are going to be removed from the sheet, since those expressions change.
+ * \param[in] struct sheet * sh
+ * \param[in] r1
+ * \param[in] c1
+ * \param[in] r2
+ * \param[in] c2
+ * \return none
+ */
+void ents_that_refer_to_range(struct sheet * sh, int r1, int c1, int r2, int c2) {
+    struct sheet * s;
+    int r, c, i, n = dep_size;
+    for (s = session->cur_doc->first_sh; s != NULL; s = s->next)
+        for (r = 0; r <= s->maxrow; r++)
+            for (c = 0; c <= s->maxcol; c++) {
+                struct ent * p = *ATBL(s, s->tbl, r, c);
+                if (p == NULL || p->expr == NULL || ! refers_to_range(p->expr, sh, r1, c1, r2, c2)) continue;
+                for (i = 0; i < n && deps[i].vp != p; i++);
+                if (i < n) continue; // already in the list
+                deps = (struct ent_ptr *) realloc(deps, sizeof(struct ent_ptr) * (++dep_size));
+                deps[dep_size-1].vp = p;
+                deps[dep_size-1].sheet = s;
+            }
+    if (dep_size) deps[0].vf = dep_size;
+    return;
+}
+
+
+/**
  * \brief ents_that_depends_on_list()
  * \details Checks dependency of list of ents.
  *
@@ -838,6 +870,50 @@ void EvalRange(struct sheet * sh, int tlrow, int tlcol, int brrow, int brcol) {
 
 
 /**
+ * \brief Eval what was added to deps with collect_dependents, and free it
+ * \return none
+ */
+static void eval_collected() {
+    int i;
+    // dependents were added first
+    for (i = dep_size - 1; i >= 0; i--)
+        if (deps[i].vp->expr) EvalJustOneVertex(deps[i].sheet, deps[i].vp, 0);
+
+    if (deps != NULL) free(deps);
+    deps = NULL;
+    dep_size = 0;
+    return;
+}
+
+
+/**
+ * \brief Eval the ents of two lists, and everything that depends on them
+ * \details Used after undo and redo, with the ents that were added and removed.
+ * Each cell is evaluated once, and after the ones it needs.
+ * \param[in] added
+ * \param[in] removed
+ * \return none
+ */
+void EvalEnts(struct ent_ptr * added, struct ent_ptr * removed) {
+    if (graph == NULL) return;
+    int i;
+    deps = NULL;
+    dep_size = 0;
+
+    markAllVerticesNotVisited(0);
+    for (i = 0; i < 2; i++) {
+        struct ent_ptr * e;
+        for (e = i ? removed : added; e != NULL; e = e->next) {
+            vertexT * v = getVertex(graph, e->sheet, *ATBL(e->sheet, e->sheet->tbl, e->vp->row, e->vp->col), 0);
+            if (v != NULL) collect_dependents(v);
+        }
+    }
+    eval_collected();
+    return;
+}
+
+
+/**
  * \brief Eval a list of pasted ents, and everything that depends on them
  * \details Each cell is evaluated once, and after the ones it needs.
  * \param[in] sh sheet where the ents were pasted
@@ -852,7 +928,7 @@ void EvalList(struct sheet * sh, struct ent_ptr * e_ori, int deltar, int deltac,
 
     // deps might be in use by the caller
     struct ent_ptr * e, * deps_bak = deps;
-    int i, dep_size_bak = dep_size;
+    int dep_size_bak = dep_size;
     deps = NULL;
     dep_size = 0;
 
@@ -865,11 +941,7 @@ void EvalList(struct sheet * sh, struct ent_ptr * e_ori, int deltar, int deltac,
         if (v != NULL) collect_dependents(v);
     }
 
-    // dependents were added first
-    for (i = dep_size - 1; i >= 0; i--)
-        if (deps[i].vp->expr) EvalJustOneVertex(deps[i].sheet, deps[i].vp, 0);
-
-    if (deps != NULL) free(deps);
+    eval_collected();
     deps = deps_bak;
     dep_size = dep_size_bak;
     return;

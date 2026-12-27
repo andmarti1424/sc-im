@@ -126,6 +126,7 @@ void do_redo();
 void clear_undo_list ();
 void clear_from_current_pos();
 void undo_mark_saved();
+struct ent * undo_position(int row, int col);
 void undo_remove_sheet(struct sheet * sh);
 int len_undo_list();
 void free_undo_node(struct undo * ul);

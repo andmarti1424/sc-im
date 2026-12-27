@@ -417,6 +417,49 @@ void clear_from_current_pos() {
 }
 
 
+// positions that the expressions of the undo list refer to
+#define UNDO_POSITIONS 4096
+static struct ent * undo_positions[UNDO_POSITIONS] = { NULL };
+
+
+/**
+ * \brief Get an ent that just represents a position
+ * \details It is not part of any sheet, so it never changes. All
+ * the expressions that refer to the same position share it.
+ * \param[in] row
+ * \param[in] col
+ * \return pointer to ent
+ */
+struct ent * undo_position(int row, int col) {
+    struct ent ** first = &undo_positions[((unsigned) row * 31 + (unsigned) col) % UNDO_POSITIONS], * p;
+    for (p = *first; p != NULL; p = p->next)
+        if (p->row == row && p->col == col) return p;
+
+    p = (struct ent *) calloc(1, sizeof(struct ent));
+    p->row = row;
+    p->col = col;
+    p->next = *first;
+    *first = p;
+    return p;
+}
+
+
+/**
+ * \brief Free the positions used by the undo list
+ * \return none
+ */
+static void free_undo_positions() {
+    int i;
+    for (i = 0; i < UNDO_POSITIONS; i++)
+        while (undo_positions[i] != NULL) {
+            struct ent * next = undo_positions[i]->next;
+            free(undo_positions[i]);
+            undo_positions[i] = next;
+        }
+    return;
+}
+
+
 /**
  * \brief Remove undolist content
  * \return none
@@ -432,6 +475,7 @@ void clear_undo_list() {
     struct undo * ul = undo_list;
 
     free_undo_node(ul);
+    free_undo_positions();
 
     undo_list = NULL;
     undo_list_pos = 0;
@@ -540,6 +584,8 @@ void copy_to_undostruct (struct sheet * sh, int ri, int ci, int rf, int cf, char
     // do the same for dependencies
     if (handle_deps == HANDLE_DEPS)
         for (i = 0; deps != NULL && i < deps->vf; i++) {
+            // if this ent was deleted, there might be other one in its position
+            if (deps[i].vp->flags & is_deleted) continue;
             p = *ATBL(deps[i].sheet, deps[i].sheet->tbl, deps[i].vp->row, deps[i].vp->col);
             if (p == NULL) continue;
 
@@ -1031,7 +1077,7 @@ void do_undo() {
     // removed added ents
     struct ent_ptr * i = ul->added;
     while (i != NULL) {
-        erase_area(i->sheet, i->vp->row, i->vp->col, i->vp->row, i->vp->col, 1, 0);
+        empty_cell(i->sheet, i->vp->row, i->vp->col);
         i = i->next;
     }
 
@@ -1075,13 +1121,13 @@ void do_undo() {
             //sh->maxcols -= deltacols;
             int i;
             if (deltacols > 0)
-            for (i = brcol + deltacols; i <= sh->maxcols; i++) {
+            for (i = brcol + deltacols; i < sh->maxcols; i++) {
                 sh->fwidth[i - deltacols] = sh->fwidth[i];
                 sh->precision[i - deltacols] = sh->precision[i];
                 sh->realfmt[i - deltacols] = sh->realfmt[i];
             }
             else
-            for (i = sh->maxcols; i >= tlcol - deltacols; i--) {
+            for (i = sh->maxcols - 1; i >= tlcol - deltacols; i--) {
                  sh->fwidth[i] = sh->fwidth[i + deltacols];
                  sh->precision[i] = sh->precision[i + deltacols];
                  sh->realfmt[i] = sh->realfmt[i + deltacols];
@@ -1092,7 +1138,7 @@ void do_undo() {
             //sh->maxrows -= deltarows;
             int i;
             if (deltarows > 0)
-                for (i = brrow + deltarows; i <= sh->maxrows; i++)
+                for (i = brrow + deltarows; i < sh->maxrows; i++)
                     sh->row_format[i - deltarows] = sh->row_format[i];
             else
                 for (i = sh->maxrow; i >= tlrow - deltarows; i--)
@@ -1206,21 +1252,30 @@ void do_undo() {
         }
     }
 
+    // if cells were moved, the order of the graph is not valid any more
+    if (ul->range_shift != NULL) {
+        rebuild_graph();
+        if (get_conf_int("autocalc")) EvalAll();
+    }
+
     // for every ent in added and removed, we reeval expression to update graph
-    struct ent_ptr * ie = ul->added;
+    struct ent_ptr * ie = ul->range_shift != NULL ? NULL : ul->added;
     while (ie != NULL) {
         struct ent * p;
         if ((p = *ATBL(ie->sheet, ie->sheet->tbl, ie->vp->row, ie->vp->col)) && p->expr)
             EvalJustOneVertex(ie->sheet, p, 1);
         ie = ie->next;
     }
-    ie = ul->removed;
+    ie = ul->range_shift != NULL ? NULL : ul->removed;
     while (ie != NULL) {
         struct ent * p;
         if ((p = *ATBL(ie->sheet, ie->sheet->tbl, ie->vp->row, ie->vp->col)) && p->expr)
             EvalJustOneVertex(ie->sheet, p, 1);
         ie = ie->next;
     }
+
+    // once all the dependencies are in the graph, eval in order
+    if (ul->range_shift == NULL && get_conf_int("autocalc")) EvalEnts(ul->added, ul->removed);
 
     // Restores cursor position
     sh->currow = ori_currow;
@@ -1269,7 +1324,7 @@ void do_redo() {
     // Remove 'ent' elements
     struct ent_ptr * i = ul->removed;
     while (i != NULL) {
-        erase_area(i->sheet, i->vp->row, i->vp->col, i->vp->row, i->vp->col, 1, 0);
+        empty_cell(i->sheet, i->vp->row, i->vp->col);
         i = i->next;
     }
 
@@ -1313,13 +1368,13 @@ void do_redo() {
             //sh->maxcols += deltacols;
             int i;
             if (deltacols > 0)
-            for (i = sh->maxcols; i >= tlcol + deltacols; i--) {
+            for (i = sh->maxcols - 1; i >= tlcol + deltacols; i--) {
                 sh->fwidth[i] = sh->fwidth[i - deltacols];
                 sh->precision[i] = sh->precision[i - deltacols];
                 sh->realfmt[i] = sh->realfmt[i - deltacols];
             }
             else
-            for (i = tlcol; i - deltacols <= sh->maxcols; i++) {
+            for (i = tlcol; i - deltacols < sh->maxcols; i++) {
                 sh->fwidth[i] = sh->fwidth[i - deltacols];
                 sh->precision[i] = sh->precision[i - deltacols];
                 sh->realfmt[i] = sh->realfmt[i - deltacols];
@@ -1330,10 +1385,10 @@ void do_redo() {
             //sh->maxrows += deltarows;
             int i;
             if (deltarows > 0)
-                for (i = sh->maxrows; i >= tlrow + deltarows; i--)
+                for (i = sh->maxrows - 1; i >= tlrow + deltarows; i--)
                     sh->row_format[i] = sh->row_format[i - deltarows];
             else
-                for (i = tlrow; i - deltarows <= sh->maxrows; i++)
+                for (i = tlrow; i - deltarows < sh->maxrows; i++)
                     sh->row_format[i] = sh->row_format[i - deltarows];
         }
     }
@@ -1444,21 +1499,30 @@ void do_redo() {
         }
     }
 
+    // if cells were moved, the order of the graph is not valid any more
+    if (ul->range_shift != NULL) {
+        rebuild_graph();
+        if (get_conf_int("autocalc")) EvalAll();
+    }
+
     // for every ent in added and removed, we reeval expression to update graph
-    struct ent_ptr * ie = ul->added;
+    struct ent_ptr * ie = ul->range_shift != NULL ? NULL : ul->added;
     while (ie != NULL) {
         struct ent * p;
         if ((p = *ATBL(ie->sheet, ie->sheet->tbl, ie->vp->row, ie->vp->col)) && p->expr)
             EvalJustOneVertex(ie->sheet, p, 1);
         ie = ie->next;
     }
-    ie = ul->removed;
+    ie = ul->range_shift != NULL ? NULL : ul->removed;
     while (ie != NULL) {
         struct ent * p;
         if ((p = *ATBL(ie->sheet, ie->sheet->tbl, ie->vp->row, ie->vp->col)) && p->expr)
             EvalJustOneVertex(ie->sheet, p, 1);
         ie = ie->next;
     }
+
+    // once all the dependencies are in the graph, eval in order
+    if (ul->range_shift == NULL && get_conf_int("autocalc")) EvalEnts(ul->added, ul->removed);
 
     // Restores cursor position
     sh->currow = ori_currow;

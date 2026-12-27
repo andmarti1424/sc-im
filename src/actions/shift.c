@@ -104,6 +104,7 @@ void shift(struct sheet * sh, int r, int c, int rf, int cf, wchar_t type) {
             yank_area(sh, r, c, rf + (rf-r+1) * (cmd_multiplier - 1), cf, 'a', cmd_multiplier); // keep ents in yanklist for sk
 #ifdef UNDO
             ents_that_depends_on_range(sh, r, c, rf + (rf-r+1) * (cmd_multiplier - 1), cf);
+            ents_that_refer_to_range(sh, r, c, rf + (rf-r+1) * (cmd_multiplier - 1), cf);
             copy_to_undostruct(sh, r, c, rf + (rf-r+1) * (cmd_multiplier - 1), cf, UNDO_DEL, HANDLE_DEPS, NULL);
             save_undo_range_shift(-cmd_multiplier, 0, r, c, rf + (rf-r+1) * (cmd_multiplier - 1), cf);
 #endif
@@ -120,6 +121,7 @@ void shift(struct sheet * sh, int r, int c, int rf, int cf, wchar_t type) {
 #ifdef UNDO
             // here we save in undostruct, all the ents that depends on the deleted one (before change)
             ents_that_depends_on_range(sh, r, c, rf, cf + (cf-c+1) * (cmd_multiplier - 1));
+            ents_that_refer_to_range(sh, r, c, rf, cf + (cf-c+1) * (cmd_multiplier - 1));
             copy_to_undostruct(sh, r, c, rf, cf + (cf-c+1) * (cmd_multiplier - 1), UNDO_DEL, HANDLE_DEPS, NULL);
             save_undo_range_shift(0, -cmd_multiplier, r, c, rf, cf + (cf-c+1) * (cmd_multiplier - 1));
 #endif
@@ -147,6 +149,12 @@ void shift(struct sheet * sh, int r, int c, int rf, int cf, wchar_t type) {
     deps = NULL;
 #endif
     roman->modflg++;
+
+    // cells were moved, so the graph is not valid any more
+    if (! roman->loading) {
+        rebuild_graph();
+        if (get_conf_int("autocalc")) EvalAll();
+    }
     /* just for testing
     sync_refs();
     rebuild_graph();

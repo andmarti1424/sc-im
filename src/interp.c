@@ -222,9 +222,6 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
             struct ent * vp = *ATBL(sh, sh->tbl, r, c);
             if (ent && vp && ent->row == vp->row && ent->col == vp->col) {
                     sc_error("Circular reference in eval (cell %s%d)", coltoa(vp->col), vp->row);
-                    e->op = ERR_;
-                    e->e.o.left = NULL;
-                    e->e.o.right = NULL;
                     cellerror = CELLERROR;
                     return (double) 0;
             }
@@ -294,9 +291,7 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
                         markAllVerticesNotVisited(0);
                         if (GraphIsReachable(v_ent, v_vp, 1)) {
                             sc_error("Circular reference in eval (cell %s%d)", coltoa(vp->col), vp->row);
-                            e->op = ERR_;
-                            e->e.o.left = NULL;
-                            e->e.o.right = NULL;
+                            // the formula is kept. moving cells can cause this, and that can be undone
                             cellerror = CELLERROR;
                             return (double) 0;
                         }
@@ -374,10 +369,6 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
             for (col=minc; col <= maxc; col++) {
                 if (range_sh == sh && ent->row == row && ent->col == col) {
                     sc_error("Circular reference in eval (cell %s%d)", coltoa(col), row);
-                    efree(e->e.o.left);
-                    efree(e->e.o.right);
-                    memset(&(e->e), 0, sizeof(e->e));
-                    e->op = ERR_;
                     cellerror = CELLERROR;
                     return (double) 0;
                 }
@@ -418,6 +409,7 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
         {    int r, c;
         int maxr, maxc;
         int minr, minc;
+        if (ent && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);
         maxr = e->e.r.right.vp->row;
         maxc = e->e.r.right.vp->col;
         minr = e->e.r.left.vp->row;
@@ -660,11 +652,8 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
             sh_vp = se->e.v.sheet;
             if (sh_vp == NULL) sh_vp = sh;
 
-            if (rebuild_graph && vp && vp->row == ent->row && vp->col == ent->col && sh_vp == sh) {
+            if (ent && vp && vp->row == ent->row && vp->col == ent->col && sh_vp == sh) {
                 sc_error("Circular reference in seval");
-                se->e.o.left = NULL;
-                se->e.o.right = NULL;
-                se->op = ERR_;
                 cellerror = CELLERROR;
                 return (NULL);
             }
@@ -1604,7 +1593,8 @@ void let(struct roman * roman, struct sheet * sh, struct ent * v, struct enode *
 
         v->expr = e;
         v->flags &= ~is_strexpr;
-        eval(sh, v, e, 1); // ADDED - here we store the cell dependences in a graph
+        // ADDED - here we store the cell dependences in a graph
+        if (roman->loading || cellerror != CELLERROR) eval(sh, v, e, 1);
     }
     if (v->cellerror == CELLOK) v->flags |= ( is_changed | is_valid );
     roman->modflg++;
@@ -1897,6 +1887,40 @@ int refers_to_sheet(struct enode * e, struct sheet * sh) {
                (e->e.r.right.vf & GET_ENT && refers_to_sheet(e->e.r.right.expr, sh));
 
     return refers_to_sheet(e->e.o.left, sh) || refers_to_sheet(e->e.o.right, sh);
+}
+
+
+/**
+ * \brief Check if an expression refers directly to a cell of a range
+ * \details For ranges, their first and last cells are checked.
+ * All the expression is checked, even what was not needed to evaluate it.
+ * \param[in] e expression
+ * \param[in] sh sheet of the range
+ * \param[in] r1
+ * \param[in] c1
+ * \param[in] r2
+ * \param[in] c2
+ * \return 1 if there is any reference. 0 otherwise
+ */
+int refers_to_range(struct enode * e, struct sheet * sh, int r1, int c1, int r2, int c2) {
+#define ENT_IN_RANGE(x) (((x).sheet == sh && (x).vp != NULL && (x).vp->row >= r1 && (x).vp->row <= r2 && (x).vp->col >= c1 && (x).vp->col <= c2) || \
+                         ((x).vf & GET_ENT && refers_to_range((x).expr, sh, r1, c1, r2, c2)))
+    if (e == NULL) return 0;
+
+    switch (e->op) {
+        case O_CONST:
+        case O_SCONST:
+        case ERR_:
+        case REF_:
+            return 0;
+        case O_VAR:
+            return ENT_IN_RANGE(e->e.v);
+    }
+
+    if (e->op & REDUCE) return ENT_IN_RANGE(e->e.r.left) || ENT_IN_RANGE(e->e.r.right);
+
+    return refers_to_range(e->e.o.left, sh, r1, c1, r2, c2) || refers_to_range(e->e.o.right, sh, r1, c1, r2, c2);
+#undef ENT_IN_RANGE
 }
 
 

@@ -782,7 +782,6 @@ void do_normalmode(struct block * buf) {
             }
             shift(sh, r, c, rf, cf, buf->pnext->value);
             unselect_ranges();
-            rebuild_graph();
             ui_update(TRUE);
             break;
             }
@@ -808,6 +807,7 @@ void do_normalmode(struct block * buf) {
             }
 
             rebuild_graph();
+            if (get_conf_int("autocalc")) EvalAll();
             ui_update(TRUE);
             break;
             }
@@ -844,6 +844,7 @@ void do_normalmode(struct block * buf) {
             end_undo_action();
 #endif
             rebuild_graph();
+            if (get_conf_int("autocalc")) EvalAll();
             ui_update(TRUE);
             break;
             }
@@ -879,6 +880,7 @@ void do_normalmode(struct block * buf) {
             end_undo_action();
 #endif
             rebuild_graph();
+            if (get_conf_int("autocalc")) EvalAll();
             ui_update(TRUE);
             break;
             }
