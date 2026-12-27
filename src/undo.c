@@ -403,7 +403,8 @@ void free_undo_node(struct undo * ul) {
 void clear_from_current_pos() {
     if (undo_list == NULL) return;
 
-    if (undo_list->p_ant == NULL) {
+    // the first action has to be kept if it was not undone
+    if (undo_list->p_ant == NULL && undo_list_pos == 0) {
         free_undo_node(undo_list);
         undo_list = NULL;
     } else {
