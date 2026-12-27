@@ -19,6 +19,18 @@ this could allow future use of registers to copy to and paste from.
 v0.8.6
 
 12/27/2026:
+            Fix undo and redo of commands that delete, insert or shift cells: some formulas were modified or lost.
+            Fix values not updated after those commands, and after redo.
+            Fix ranges of other sheets when just the first cell has the name of the sheet (issues 850 and 965).
+            Fix @rows and @cols showing 0 after loading a file.
+            A circular reference caused by moving cells does not replace the formula with @err any more.
+            Added test27 and test28.
+
+            Fix false circular references, and cells that were not updated, after replacing or pasting over a formula.
+            Fix formulas with ranges of other sheets: false circular references, and not updated when that sheet changes.
+            Fix undo losing the first change after an undo followed by a new change.
+            Added test25 and test26.
+
             Fix crash after deleting a sheet used by formulas of other sheets, undo or yanked cells. Those references are now replaced by @ref (issue 937).
             :delsheet does not delete a sheet if formulas of other sheets refer to it, and shows how many there are. Added :delsheet! to force it.
             Fix Pc and Pv over cells that already had a formula or a text: the previous content was kept, and could reappear after redo.
