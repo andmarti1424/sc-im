@@ -373,7 +373,10 @@ void copyent(struct ent * n, struct sheet * sh_p, struct ent * p, int dr, int dc
     // when copying values or formulas over a cell that already has something,
     // its previous content has to be removed
     if ((special == 'c' || special == 'v') && n != p) {
-        if (n->expr) efree(n->expr);
+        if (n->expr) {
+            GraphRemoveEdges(sh_p, n);
+            efree(n->expr);
+        }
         n->expr = NULL;
         if (n->label) scxfree(n->label);
         n->label = NULL;
@@ -543,6 +546,8 @@ void erase_area(struct sheet * sh, int sr, int sc, int er, int ec, int ignoreloc
                 vertexT * v = getVertex(graph, sh, *pp, 0);
                 if (v != NULL && v->back_edges == NULL )
                     destroy_vertex(sh, *pp);
+                else if (v != NULL)
+                    GraphRemoveEdges(sh, *pp);
 
                 if (mark_as_deleted) {
                     mark_ent_as_deleted(*pp, TRUE);
@@ -2025,22 +2030,7 @@ void valueize_area(struct sheet * sh, int sr, int sc, int er, int ec) {
                 // TODO move this to depgraph ?
                 vertexT * v_cur = getVertex(graph, sh, p, 0);
                 if (v_cur != NULL) { // just in case
-
-                    // for each edge in edges, we look for the reference to the vertex we are deleting, and we erase it!
-                    edgeT * e = v_cur->edges;
-                    while (e != NULL) { // && v_cur->back_edges == NULL) {
-                        delete_reference(v_cur, e->connectsTo, 1);
-
-                        // delete vertex only if it end up having no edges, no expression, no value, no label....
-                        if (e->connectsTo->edges == NULL && e->connectsTo->back_edges == NULL && !e->connectsTo->ent->expr && !(e->connectsTo->ent->flags & is_valid) && ! e->connectsTo->ent->label)
-                            destroy_vertex(sh, e->connectsTo->ent);
-                        //     WARNING: an orphan vertex now represents an ent that has an enode that's
-                        //     need to be evaluated, but do not depend in another cell.
-                        e = e->next;
-                    }
-
-                    destroy_list_edges(v_cur->edges);
-                    v_cur->edges = NULL;
+                    GraphRemoveEdges(sh, p);
 
                     /* delete vertex in graph
                        only if this vertex is not referenced by other */

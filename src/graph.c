@@ -214,6 +214,39 @@ vertexT * getVertex(graphADT graph, struct sheet * sh, struct ent * ent, int cre
 
 
 /**
+ * \brief Check if a vertex depends directly on other
+ * \return 1 if there is an edge between them. 0 otherwise
+ */
+int GraphEdgeExists(vertexT * from, vertexT * to) {
+   if (from == NULL || to == NULL) return 0;
+   edgeT * e;
+   for (e = from->edges; e != NULL; e = e->next)
+       if (e->connectsTo == to) return 1;
+   return 0;
+}
+
+
+/**
+ * \brief Remove from the graph what a cell depends on
+ * \details This has to be done when the formula of a cell is removed or
+ * replaced. The cells that depend on this one are kept.
+ * \param[in] sh
+ * \param[in] ent
+ * \return none
+ */
+void GraphRemoveEdges(struct sheet * sh, struct ent * ent) {
+   vertexT * v = getVertex(graph, sh, ent, 0);
+   if (v == NULL) return;
+   edgeT * e;
+   for (e = v->edges; e != NULL; e = e->next)
+       delete_reference(v, e->connectsTo, 1);
+   destroy_list_edges(v->edges);
+   v->edges = NULL;
+   return;
+}
+
+
+/**
  * \brief Add an edge to a graph
  * \details This function adds an edge in out graph from the vertex "from"
  * to the vertex "to".
@@ -224,12 +257,9 @@ void GraphAddEdge(vertexT * from, vertexT * to) {
       sc_info("Error while adding edge: either of the vertices do not exist") ;
       return;
    }
-   // do we have to check this here? or shall we handle it outside from the caller?
-   markAllVerticesNotVisited(0); // needed to check if edge already exists
-   if (GraphIsReachable(from, to, 0)) {
-      //sc_info("Error while adding edge: the edge already exists! - %d %d - %d %d", from->ent->row, from->ent->col, to->ent->row, to->ent->col) ;
-      return;
-   }
+   // only a direct edge counts as existing. if "to" can be reached just through other
+   // cells, that path would be lost when the formula of any of them changes
+   if (GraphEdgeExists(from, to)) return;
 
    edgeT * newEdge = CREATE_NEW(edgeT) ;
    newEdge->connectsTo = to;
@@ -743,7 +773,7 @@ void EvalBottomUp() {
             //sc_debug("visito %d %d", temp->ent->row, temp->ent->col);
 
             if ((p = *ATBL(temp->sheet, temp->sheet->tbl, temp->ent->row, temp->ent->col)) && p->expr) {
-                EvalJustOneVertex(temp->sheet, temp->ent, 0);
+                EvalJustOneVertex(temp->sheet, p, 0);
             }
             temp->eval_visited = 1;
             evalDone = 1;
@@ -808,6 +838,45 @@ void EvalRange(struct sheet * sh, int tlrow, int tlcol, int brrow, int brcol) {
 
 
 /**
+ * \brief Eval a list of pasted ents, and everything that depends on them
+ * \details Each cell is evaluated once, and after the ones it needs.
+ * \param[in] sh sheet where the ents were pasted
+ * \param[in] e_ori list of yanked ents
+ * \param[in] deltar
+ * \param[in] deltac
+ * \param[in] transpose: if set, the ents were pasted with rows and columns swapped
+ * \return none
+ */
+void EvalList(struct sheet * sh, struct ent_ptr * e_ori, int deltar, int deltac, int transpose) {
+    if (graph == NULL) return;
+
+    // deps might be in use by the caller
+    struct ent_ptr * e, * deps_bak = deps;
+    int i, dep_size_bak = dep_size;
+    deps = NULL;
+    dep_size = 0;
+
+    markAllVerticesNotVisited(0);
+    for (e = e_ori; e != NULL; e = e->next) {
+        int r = (transpose ? e->vp->col : e->vp->row) + deltar;
+        int c = (transpose ? e->vp->row : e->vp->col) + deltac;
+        checkbounds(sh, &r, &c);
+        vertexT * v = getVertex(graph, sh, *ATBL(sh, sh->tbl, r, c), 0);
+        if (v != NULL) collect_dependents(v);
+    }
+
+    // dependents were added first
+    for (i = dep_size - 1; i >= 0; i--)
+        if (deps[i].vp->expr) EvalJustOneVertex(deps[i].sheet, deps[i].vp, 0);
+
+    if (deps != NULL) free(deps);
+    deps = deps_bak;
+    dep_size = dep_size_bak;
+    return;
+}
+
+
+/**
  * \brief EvalAllVertexs
  * \details Eval all vertexs of graph in the order that they were added
  * >>>>>   NO LONGER IN USE
@@ -841,6 +910,9 @@ void EvalJustOneVertex(struct sheet * sh, struct ent * p, int rebuild_graph) {
     int j = p->col;
 
     gmyrow=i; gmycol=j;
+
+    // the dependencies are added again below, when evaluating the expression
+    if (rebuild_graph) GraphRemoveEdges(sh, p);
 
     if (p->flags & is_strexpr) {
         char * v;

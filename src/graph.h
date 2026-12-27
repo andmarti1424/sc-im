@@ -71,6 +71,8 @@ graphADT GraphCreate();
 vertexT * GraphAddVertex(graphADT graph , struct sheet * sh, struct ent * ent);
 vertexT * getVertex(graphADT graph, struct sheet * sh, struct ent * ent, int create);
 void GraphAddEdge(vertexT * from, vertexT * to);
+int GraphEdgeExists(vertexT * from, vertexT * to);
+void GraphRemoveEdges(struct sheet * sh, struct ent * ent);
 void print_vertexs();
 
 void destroy_list_edges(edgeT * e);
@@ -81,6 +83,7 @@ void delete_reference(vertexT * v_cur, vertexT * vc, int back_reference);
 void markAllVerticesNotVisited(int eval_visited);
 void ents_that_depends_on(struct sheet * sh, struct ent * ent);
 void ents_that_depends_on_range(struct sheet * sh, int r1, int c1, int r2, int c2);
+void EvalList(struct sheet * sh, struct ent_ptr * e_ori, int deltar, int deltac, int transpose);
 void ents_that_depends_on_list(struct sheet * sh, struct ent_ptr * e_ori, int deltar,  int deltac, int transpose);
 int GraphIsReachable(vertexT * src, vertexT * dest, int back_dep);
 void rebuild_graph();

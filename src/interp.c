@@ -289,15 +289,20 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
             if (ent && vp) {
                 vertexT * v_ent = getVertex(graph, sh, lookat(sh, ent->row, ent->col), 0);
                 vertexT * v_vp = getVertex(graph, sh_vp, lookat(sh_vp, vp->row, vp->col), 0);
-                if (v_ent != NULL && v_vp != NULL && GraphIsReachable(v_ent, v_vp, 1)) {
-                    sc_error("Circular reference in eval (cell %s%d)", coltoa(vp->col), vp->row);
-                    e->op = ERR_;
-                    e->e.o.left = NULL;
-                    e->e.o.right = NULL;
-                    cellerror = CELLERROR;
-                    return (double) 0;
+                if (! GraphEdgeExists(v_ent, v_vp)) {
+                    if (v_ent != NULL && v_vp != NULL) {
+                        markAllVerticesNotVisited(0);
+                        if (GraphIsReachable(v_ent, v_vp, 1)) {
+                            sc_error("Circular reference in eval (cell %s%d)", coltoa(vp->col), vp->row);
+                            e->op = ERR_;
+                            e->e.o.left = NULL;
+                            e->e.o.right = NULL;
+                            cellerror = CELLERROR;
+                            return (double) 0;
+                        }
+                    }
+                    GraphAddEdge( getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1), getVertex(graph, sh_vp, lookat(sh_vp, vp->row, vp->col), 1) ) ;
                 }
-                GraphAddEdge( getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1), getVertex(graph, sh_vp, lookat(sh_vp, vp->row, vp->col), 1) ) ;
             }
 
             if (vp->cellerror) {
@@ -364,19 +369,22 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
         if (minr>maxr) r = maxr, maxr = minr, minr = r;
         if (minc>maxc) c = maxc, maxc = minc, minc = c;
 
+        struct sheet * range_sh = e->e.o.left->e.r.left.sheet ? e->e.o.left->e.r.left.sheet : sh;
         for (row=minr; ent != NULL && row <= maxr; row++) {
             for (col=minc; col <= maxc; col++) {
-                if (ent->row == row && ent->col == col) {
+                if (range_sh == sh && ent->row == row && ent->col == col) {
                     sc_error("Circular reference in eval (cell %s%d)", coltoa(col), row);
+                    efree(e->e.o.left);
+                    efree(e->e.o.right);
+                    memset(&(e->e), 0, sizeof(e->e));
                     e->op = ERR_;
                     cellerror = CELLERROR;
                     return (double) 0;
                 }
-                GraphAddEdge(getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1), getVertex(graph, sh, lookat(sh, row, col), 1));
+                GraphAddEdge(getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1), getVertex(graph, range_sh, lookat(range_sh, row, col), 1));
             }
         }
 
-        struct sheet * range_sh = e->e.o.left->e.r.left.sheet ? e->e.o.left->e.r.left.sheet : sh;
         switch (e->op) {
 
             case LOOKUP:
@@ -1544,6 +1552,9 @@ void let(struct roman * roman, struct sheet * sh, struct ent * v, struct enode *
     double val;
     unsigned isconstant = constant(e);
 
+    // forget what the previous formula depends on. a constant does not replace a string formula
+    if (v->expr && ! (isconstant && v->flags & is_strexpr)) GraphRemoveEdges(sh, v);
+
     if (v->row == sh->currow && v->col == sh->curcol) cellassign = 1;
 
     if (roman->loading && ! isconstant)
@@ -1567,6 +1578,7 @@ void let(struct roman * roman, struct sheet * sh, struct ent * v, struct enode *
         (void) signal(SIGFPE, exit_app);
         if (exprerr) {
             efree(e);
+            if (v->expr) EvalJustOneVertex(sh, v, 1); // the previous formula remains
             #ifdef UNDO
             if (! roman->loading) dismiss_undo_item(NULL);
             #endif
@@ -1603,6 +1615,7 @@ void let(struct roman * roman, struct sheet * sh, struct ent * v, struct enode *
     if (! roman->loading && cellerror == CELLERROR) { /* issue #201 */
         if (v->expr) efree(v->expr);
         v->expr = NULL;
+        GraphRemoveEdges(sh, v);
     }
     #ifdef UNDO
     if (! roman->loading) {
@@ -1643,6 +1656,9 @@ void slet(struct roman * roman, struct sheet * sh, struct ent * v, struct enode 
     // No debe borrarse el vertex. Ver comentario en LET
     //if (getVertex(graph, lookat(v->row, v->col), 0) != NULL) destroy_vertex(lookat(v->row, v->col));
 
+    // forget what the previous formula depends on. a constant does not replace a numeric formula
+    if (v->expr && (! constant(se) || v->flags & is_strexpr)) GraphRemoveEdges(sh, v);
+
     char * p;
     if (v->row == sh->currow && v->col == sh->curcol) cellassign = 1;
     exprerr = 0;
@@ -1667,6 +1683,7 @@ void slet(struct roman * roman, struct sheet * sh, struct ent * v, struct enode 
     (void) signal(SIGFPE, exit_app);
     if (exprerr) {
         efree(se);
+        if (v->expr) EvalJustOneVertex(sh, v, 1); // the previous formula remains
         sc_error("error in slet - exprerr");
     } else if (constant(se)) {
         label(v, p, flushdir);

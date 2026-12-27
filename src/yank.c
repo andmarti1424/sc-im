@@ -356,18 +356,24 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
     copy_to_undostruct(sh, 0, 0, -1, -1, UNDO_DEL, HANDLE_DEPS, &y_cells);
 #endif
 
-    // paste each ent in yank list
-    while (yl != NULL) {
-        if (yl->sheet == NULL) yl->sheet = roman->cur_sh;
-        paste_position(yl->vp, diffr, diffc, type_paste, &r, &c);
-
+    // before pasting, take out the current content of all the destination: it must not be
+    // mixed with the pasted cells when looking for circular references
+    for (yll = yl; yll != NULL; yll = yll->next) {
+        paste_position(yll->vp, diffr, diffc, type_paste, &r, &c);
 #ifdef UNDO
         copy_cell_to_undostruct(y_cells++, sh, lookat(sh, r, c), UNDO_DEL);
 #endif
-
-        // here we delete current content of "destino" ent.
         if (type_paste == YANK_RANGE || type_paste == YANK_SORT || type_paste == YANK_TRANSPOSE)
             erase_area(sh, r, c, r, c, ignorelock, 0);
+        else if (type_paste != YANK_FORMAT)
+            GraphRemoveEdges(sh, lookat(sh, r, c));
+    }
+
+    // paste each ent in yank list
+    struct ent_ptr * yl_first = yl;
+    while (yl != NULL) {
+        if (yl->sheet == NULL) yl->sheet = roman->cur_sh;
+        paste_position(yl->vp, diffr, diffc, type_paste, &r, &c);
 
         struct ent * destino = lookat(sh, r, c);
 
@@ -400,18 +406,21 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
             if (get_conf_int("autocalc")) EvalJustOneVertex(sh, destino, 1);
             //EvalRange(destino->row, destino->col, destino->row, destino->col);
         }
-
-        int i;
-        for (i = 0; deps != NULL && i < deps->vf; i++) {
-            syncref(sh, deps[i].vp->expr);
-            if (get_conf_int("autocalc") && deps[i].vp->expr) EvalJustOneVertex(sh, deps[i].vp, 0);
-        }
         /*******************/
-#ifdef UNDO
-        copy_cell_to_undostruct(y_cells++, sh, lookat(sh, r, c), UNDO_ADD);
-#endif
         yl = yl->next;
     }
+
+    // eval again, once all the ents are in their place
+    int i;
+    for (i = 0; deps != NULL && i < deps->vf; i++) syncref(deps[i].sheet, deps[i].vp->expr);
+    if (get_conf_int("autocalc")) EvalList(sh, yl_first, diffr, diffc, type_paste == YANK_TRANSPOSE);
+
+#ifdef UNDO
+    for (yll = yl_first; yll != NULL; yll = yll->next) {
+        paste_position(yll->vp, diffr, diffc, type_paste, &r, &c);
+        copy_cell_to_undostruct(y_cells++, sh, lookat(sh, r, c), UNDO_ADD);
+    }
+#endif
 
 #ifdef UNDO
     // save in undo the dependent ents after the paste
