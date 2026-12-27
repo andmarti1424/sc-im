@@ -2154,8 +2154,8 @@ int fsum(struct sheet * sh) {
         }
         if (sh->currow != r) {
             swprintf(interp_line, BUFFERSIZE, L"let %s%d = @SUM(", coltoa(sh->curcol), sh->currow);
-            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s%d:", coltoa(sh->curcol), r+1);
-            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s%d)", coltoa(sh->curcol), sh->currow-1);
+            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d:", coltoa(sh->curcol), r+1);
+            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d)", coltoa(sh->curcol), sh->currow-1);
         }
     } else if (c > 0 && (*ATBL(sh, sh->tbl, r, c-1) != NULL) && (*ATBL(sh, sh->tbl, r, c-1))->flags & is_valid) {
         for (c = sh->curcol-1; c >= 0; c--) {
@@ -2165,8 +2165,8 @@ int fsum(struct sheet * sh) {
         }
         if (sh->curcol != c) {
             swprintf(interp_line, BUFFERSIZE, L"let %s%d = @SUM(", coltoa(sh->curcol), sh->currow);
-            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s%d:", coltoa(c+1), r);
-            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s%d)", coltoa(sh->curcol-1), r);
+            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d:", coltoa(c+1), r);
+            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d)", coltoa(sh->curcol-1), r);
         }
     }
 
@@ -2774,7 +2774,7 @@ void pad_and_align (char * str_value, char * numeric_value, int col_width, int a
 
     // add text
     if (align != 1 || ! num_len)
-        swprintf(str_out + wcslen(str_out), BUFFERSIZE, L"%s", str_in);
+        swprintf(str_out + wcslen(str_out), BUFFERSIZE - wcslen(str_out), L"%s", str_in);
 
     // spaces after string value
     int spaces = col_width - padding - str_len - num_len;
@@ -2788,9 +2788,9 @@ void pad_and_align (char * str_value, char * numeric_value, int col_width, int a
     // add number
     int fill_with_number = col_width - str_len - padding;
     if (num_len && num_len >= fill_with_number) {
-        swprintf(str_out + wcslen(str_out), BUFFERSIZE, L"%.*s", fill_with_number, & numeric_value[num_len - fill_with_number]);
+        swprintf(str_out + wcslen(str_out), BUFFERSIZE - wcslen(str_out), L"%.*s", fill_with_number, & numeric_value[num_len - fill_with_number]);
     } else if (num_len) {
-        swprintf(str_out + wcslen(str_out), BUFFERSIZE, L"%s", numeric_value);
+        swprintf(str_out + wcslen(str_out), BUFFERSIZE - wcslen(str_out), L"%s", numeric_value);
     }
 
     // Similar condition to max width '*' condition above, but just trims instead

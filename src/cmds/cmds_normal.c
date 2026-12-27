@@ -972,7 +972,7 @@ void do_normalmode(struct block * buf) {
                 }
                 wchar_t cline [BUFFERSIZE];
                 swprintf(cline, BUFFERSIZE, L"autofit %s:", coltoa(c));
-                swprintf(cline + wcslen(cline), BUFFERSIZE, L"%s", coltoa(cf));
+                swprintf(cline + wcslen(cline), BUFFERSIZE - wcslen(cline), L"%s", coltoa(cf));
                 send_to_interp(cline);
                 ui_update(TRUE);
             }
@@ -1128,7 +1128,7 @@ void do_normalmode(struct block * buf) {
             if (buf->value == L'{')      swprintf(interp_line, BUFFERSIZE, L"leftjustify %s", v_name(r, c));
             else if (buf->value == L'}') swprintf(interp_line, BUFFERSIZE, L"rightjustify %s", v_name(r, c));
             else if (buf->value == L'|') swprintf(interp_line, BUFFERSIZE, L"center %s", v_name(r, c));
-            if (p != -1) swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L":%s", v_name(rf, cf));
+            if (p != -1) swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L":%s", v_name(rf, cf));
 #ifdef UNDO
             copy_to_undostruct(sh, r, c, rf, cf, UNDO_DEL, IGNORE_DEPS, NULL);
 #endif

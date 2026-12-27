@@ -128,13 +128,13 @@ void enable_filters(struct ent * left, struct ent * right) {
 
                 if (filters[i].eval[c] == '#' || filters[i].eval[c] == '$') {
                     if (isalpha(toupper(filters[i].eval[++c])))
-                        swprintf(cadena + wcslen(cadena), BUFFERSIZE, L"%c", filters[i].eval[c]);
+                        swprintf(cadena + wcslen(cadena), BUFFERSIZE - wcslen(cadena), L"%c", filters[i].eval[c]);
                     if (isalpha(toupper(filters[i].eval[++c])))
-                        swprintf(cadena + wcslen(cadena), BUFFERSIZE, L"%c", filters[i].eval[c]);
-                    swprintf(cadena + wcslen(cadena), BUFFERSIZE, L"%d", r);
+                        swprintf(cadena + wcslen(cadena), BUFFERSIZE - wcslen(cadena), L"%c", filters[i].eval[c]);
+                    swprintf(cadena + wcslen(cadena), BUFFERSIZE - wcslen(cadena), L"%d", r);
                     continue;
                 } else
-                    swprintf(cadena + wcslen(cadena), BUFFERSIZE, L"%c", filters[i].eval[c]);
+                    swprintf(cadena + wcslen(cadena), BUFFERSIZE - wcslen(cadena), L"%c", filters[i].eval[c]);
                 c++;
             }
 

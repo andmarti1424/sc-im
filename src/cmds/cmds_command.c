@@ -309,7 +309,7 @@ void do_commandmode(struct block * sb) {
             swprintf(cline, BUFFERSIZE, L"%s%d", coltoa(get_mark(sb->pnext->value)->col), r);
         } else {
             swprintf(cline, BUFFERSIZE, L"%s%d:", coltoa(get_mark(sb->pnext->value)->rng->tlcol), get_mark(sb->pnext->value)->rng->tlrow);
-            swprintf(cline + wcslen(cline), BUFFERSIZE, L"%s%d", coltoa(get_mark(sb->pnext->value)->rng->brcol), get_mark(sb->pnext->value)->rng->brrow);
+            swprintf(cline + wcslen(cline), BUFFERSIZE - wcslen(cline), L"%s%d", coltoa(get_mark(sb->pnext->value)->rng->brcol), get_mark(sb->pnext->value)->rng->brrow);
         }
         for(i = 0; i < wcslen(cline); i++) ins_in_line(cline[i]);
 
@@ -433,7 +433,7 @@ void do_commandmode(struct block * sb) {
             }
             if ( p != -1 || ! wcscmp(inputline, L"autofit")) {
                 swprintf(cline, BUFFERSIZE, L"autofit %s:", coltoa(c));
-                swprintf(cline + wcslen(cline), BUFFERSIZE, L"%s", coltoa(cf));
+                swprintf(cline + wcslen(cline), BUFFERSIZE - wcslen(cline), L"%s", coltoa(cf));
             }
             send_to_interp(cline);
 
@@ -552,7 +552,7 @@ void do_commandmode(struct block * sb) {
             if (found != -1) {
                 del_range_wchars(cline, 0, found-1);
                 swprintf(interp_line, BUFFERSIZE, L"datefmt %s%d:", coltoa(c), r);
-                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s%d %ls", coltoa(cf), rf, cline);
+                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d %ls", coltoa(cf), rf, cline);
                 send_to_interp(interp_line);
             }
 
@@ -565,7 +565,7 @@ void do_commandmode(struct block * sb) {
                 if (found != -1) {
                     del_range_wchars(cline, 0, found-1);
                     swprintf(interp_line, BUFFERSIZE, L"sort %s%d:", coltoa(sr->tlcol), sr->tlrow);
-                    swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s%d %ls", coltoa(sr->brcol), sr->brrow, cline);
+                    swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d %ls", coltoa(sr->brcol), sr->brrow, cline);
                 }
             }
             sc_info("Sorting..");
@@ -611,8 +611,8 @@ void do_commandmode(struct block * sb) {
                 }
                 if (!cancel) {
                     swprintf(interp_line, BUFFERSIZE, L"subtotal %s%d:", coltoa(c), r);
-                    swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s%d ", coltoa(cf), rf);
-                    swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%ls", line);
+                    swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d ", coltoa(cf), rf);
+                    swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%ls", line);
                     send_to_interp(interp_line);
                     unselect_ranges();
                 }
@@ -621,7 +621,7 @@ void do_commandmode(struct block * sb) {
         } else if ( ! wcsncmp(inputline, L"freezecol", 9) ) {
             if (p != -1) {
                 swprintf(interp_line, BUFFERSIZE, L"freeze %s:", coltoa(sr->tlcol));
-                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s", coltoa(sr->brcol));
+                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s", coltoa(sr->brcol));
             } else if (! wcscmp(inputline, L"freezecol")) {
                 swprintf(interp_line, BUFFERSIZE, L"freeze %s", coltoa(sh->curcol));
             } else
@@ -640,7 +640,7 @@ void do_commandmode(struct block * sb) {
         } else if ( ! wcsncmp(inputline, L"unfreezecol", 11) ) {
             if (p != -1) {
                 swprintf(interp_line, BUFFERSIZE, L"unfreeze %s:", coltoa(sr->tlcol));
-                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s", coltoa(sr->brcol));
+                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s", coltoa(sr->brcol));
             } else if (! wcscmp(inputline, L"unfreezecol")) {
                 swprintf(interp_line, BUFFERSIZE, L"unfreeze %s", coltoa(sh->curcol));
             } else
@@ -690,7 +690,7 @@ void do_commandmode(struct block * sb) {
                 wchar_t cline [BUFFERSIZE];
                 wcscpy(cline, interp_line);
                 swprintf(interp_line, BUFFERSIZE, L"filteron %s%d:", coltoa(sr->tlcol), sr->tlrow);
-                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s%d", coltoa(sr->brcol), sr->brrow);
+                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d", coltoa(sr->brcol), sr->brrow);
                 send_to_interp(interp_line);
             } else { // no range selected. range passed in inputline
                 send_to_interp(interp_line);
@@ -722,7 +722,7 @@ void do_commandmode(struct block * sb) {
                 rf = sr->brrow;
                 cf = sr->brcol;
                 swprintf(interp_line, BUFFERSIZE, L"fill %s%d:", coltoa(c), r);
-                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s%d ", coltoa(cf), rf);
+                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d ", coltoa(cf), rf);
             }
 
             if (any_locked_cells(sh, r, c, rf, cf)) {
@@ -730,9 +730,9 @@ void do_commandmode(struct block * sb) {
                 sc_error("Locked cells encountered. Nothing changed");
             } else {
                 if (p != -1)
-                    swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%ls", &inputline[5]);
+                    swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%ls", &inputline[5]);
                 else
-                    swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%ls", inputline);
+                    swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%ls", inputline);
                 send_to_interp(interp_line);
             }
 
@@ -784,7 +784,7 @@ void do_commandmode(struct block * sb) {
                 add_undo_col_format(i, 'R', sh->fwidth[i], sh->precision[i], sh->realfmt[i]);
 #endif
                 swprintf(interp_line, BUFFERSIZE, L"format %s", coltoa(i));
-                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L" %ls", &inputline[10]);
+                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L" %ls", &inputline[10]);
                 send_to_interp(interp_line);
 #ifdef UNDO
                 if (sh->fwidth[i] != fwidth_ori || sh->precision[i] != precision_ori || sh->realfmt[i] != realfmt_ori) changed = 1;
@@ -804,7 +804,7 @@ void do_commandmode(struct block * sb) {
                 rf = sr->brrow;
                 cf = sr->brcol;
                 swprintf(interp_line, BUFFERSIZE, L"fmt %s%d:", coltoa(c), r);
-                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s%d", coltoa(cf), rf);
+                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d", coltoa(cf), rf);
             } else
                 swprintf(interp_line, BUFFERSIZE, L"fmt %s%d", coltoa(c), r);
 
@@ -812,7 +812,7 @@ void do_commandmode(struct block * sb) {
                 sc_error("Locked cells encountered. Nothing changed");
             } else {
                 int l = wcslen(interp_line);
-                swprintf(interp_line + l, BUFFERSIZE, L"%ls", inputline);
+                swprintf(interp_line + l, BUFFERSIZE - l, L"%ls", inputline);
                 del_range_wchars(interp_line, l, l + 5);
                 #ifdef UNDO
                 create_undo_action();
@@ -834,7 +834,7 @@ void do_commandmode(struct block * sb) {
                 cf = sr->brcol;
             }
             swprintf(interp_line, BUFFERSIZE, L"ccopy %s%d:", coltoa(c), r);
-            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s%d", coltoa(cf), rf);
+            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d", coltoa(cf), rf);
             send_to_interp(interp_line);
 
         } else if ( ! wcsncmp(inputline, L"strtonum", 8) ) {
@@ -846,7 +846,7 @@ void do_commandmode(struct block * sb) {
                 cf = sr->brcol;
             }
             swprintf(interp_line, BUFFERSIZE, L"strtonum %s%d:", coltoa(c), r);
-            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s%d", coltoa(cf), rf);
+            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d", coltoa(cf), rf);
             send_to_interp(interp_line);
 
         } else if ( ! wcsncmp(inputline, L"cpaste", 6) ) {
@@ -861,10 +861,10 @@ void do_commandmode(struct block * sb) {
             del_range_wchars(line, 0, 9);
             swprintf(interp_line, BUFFERSIZE, L"cellcolor ");
             if (p != -1) {
-                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L" %s%d:", coltoa(sr->tlcol), sr->tlrow);
-                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s%d ", coltoa(sr->brcol), sr->brrow);
+                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L" %s%d:", coltoa(sr->tlcol), sr->tlrow);
+                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d ", coltoa(sr->brcol), sr->brrow);
             }
-            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%ls", line);
+            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%ls", line);
             send_to_interp(interp_line);
             #else
             sc_error("Color support not compiled in");
@@ -880,10 +880,10 @@ void do_commandmode(struct block * sb) {
             del_range_wchars(line, 0, 7);
             swprintf(interp_line, BUFFERSIZE, L"unformat");
             if (p != -1) {
-                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L" %s%d:", coltoa(sr->tlcol), sr->tlrow);
-                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s%d ", coltoa(sr->brcol), sr->brrow);
+                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L" %s%d:", coltoa(sr->tlcol), sr->tlrow);
+                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d ", coltoa(sr->brcol), sr->brrow);
             }
-            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%ls", line);
+            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%ls", line);
             send_to_interp(interp_line);
             #else
             sc_error("Color support not compiled in");
@@ -910,10 +910,10 @@ void do_commandmode(struct block * sb) {
             del_range_wchars(line, 0, 7);
             swprintf(interp_line, BUFFERSIZE, L"trigger ");
             if (p != -1) {
-                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L" %s%d:", coltoa(sr->tlcol), sr->tlrow);
-                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s%d ", coltoa(sr->brcol), sr->brrow);
+                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L" %s%d:", coltoa(sr->tlcol), sr->tlrow);
+                swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d ", coltoa(sr->brcol), sr->brrow);
             }
-            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%ls", line);
+            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%ls", line);
             send_to_interp(interp_line);
 
         }  else if ( ! wcsncmp(inputline, L"untrigger ", 10) ) {
@@ -931,8 +931,8 @@ void do_commandmode(struct block * sb) {
                 cf = sr->brcol;
             }
             wcscpy(interp_line, inputline); // pad 5
-            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L" %s:", coltoa(c)); // pad 5 A:
-            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s", coltoa(cf));  // B
+            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L" %s:", coltoa(c)); // pad 5 A:
+            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s", coltoa(cf));  // B
             send_to_interp(interp_line);
 
         } else if ( ! wcsncmp(inputline, L"plot ", 5) ) {
@@ -947,7 +947,7 @@ void do_commandmode(struct block * sb) {
             wcscpy(aux, inputline);
             del_range_wchars(aux, 0, 4);
             swprintf(interp_line, BUFFERSIZE, L"plot \"%ls\" %s%d:", aux, coltoa(c), r);
-            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s%d", coltoa(cf), rf);
+            swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d", coltoa(cf), rf);
             send_to_interp(interp_line);
 
         } else if ( ! wcsncmp(inputline, L"plotedit ", 9) ) {

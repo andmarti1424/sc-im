@@ -200,8 +200,8 @@ void do_visualmode(struct block * buf) {
         wchar_t cline [BUFFERSIZE];
         swprintf(cline, BUFFERSIZE, L"%ls%d", coltoa(r->tlcol), r->tlrow);
         if (r->tlrow != r->brrow || r->tlcol != r->brcol)
-            swprintf(cline + wcslen(cline), BUFFERSIZE, L":%ls%d", coltoa(r->brcol), r->brrow);
-        swprintf(inputline + wcslen(inputline), BUFFERSIZE, L"%ls", cline);
+            swprintf(cline + wcslen(cline), BUFFERSIZE - wcslen(cline), L":%ls%d", coltoa(r->brcol), r->brrow);
+        swprintf(inputline + wcslen(inputline), BUFFERSIZE - wcslen(inputline), L"%ls", cline);
 
         real_inputline_pos += wcslen(cline);
         inputline_pos = wcswidth(inputline, real_inputline_pos);
@@ -507,7 +507,7 @@ void do_visualmode(struct block * buf) {
         if (buf->value == L'{')      swprintf(interp_line, BUFFERSIZE, L"leftjustify %s", v_name(r->tlrow, r->tlcol));
         else if (buf->value == L'}') swprintf(interp_line, BUFFERSIZE, L"rightjustify %s", v_name(r->tlrow, r->tlcol));
         else if (buf->value == L'|') swprintf(interp_line, BUFFERSIZE, L"center %s", v_name(r->tlrow, r->tlcol));
-        swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L":%s", v_name(r->brrow, r->brcol));
+        swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L":%s", v_name(r->brrow, r->brcol));
 #ifdef UNDO
         create_undo_action();
         copy_to_undostruct(sh, r->tlrow, r->tlcol, r->brrow, r->brcol, UNDO_DEL, IGNORE_DEPS, NULL);

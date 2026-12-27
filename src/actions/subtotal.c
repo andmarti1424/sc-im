@@ -105,7 +105,7 @@ int subtotal(int r, int c, int rf, int cf, int group_col, char * operation, int 
     // sort the range
     extern wchar_t interp_line[BUFFERSIZE];
     swprintf(interp_line, BUFFERSIZE, L"sort %s%d:", coltoa(c), r + headers_in_first_row);
-    swprintf(interp_line + wcslen(interp_line), BUFFERSIZE, L"%s%d \"%ls\"", coltoa(cf), rf, cline);
+    swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d \"%ls\"", coltoa(cf), rf, cline);
     send_to_interp(interp_line);
 
     // traverse the range and replace subtotals
