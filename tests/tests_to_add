@@ -13,6 +13,7 @@ test13: failed or interrupted saves must not destroy the file. ':w name' must no
 test14: import a csv whose last line is the longest one and has no newline at the end.
 test15: the autobackup of a csv file must include the first row. (needs python3)
 test16: save locked cells with an empty cell at their left, and marks in row 0.
+test17: dates in xlsx import and export, in several time zones. (needs python3, and xlsx support compiled in)
 
 TODO:
 transpose
