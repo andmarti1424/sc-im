@@ -14,6 +14,8 @@ test14: import a csv whose last line is the longest one and has no newline at th
 test15: the autobackup of a csv file must include the first row. (needs python3)
 test16: save locked cells with an empty cell at their left, and marks in row 0.
 test17: dates in xlsx import and export, in several time zones. (needs python3, and xlsx support compiled in)
+test18: dates in xls import, in several time zones. numbers with a custom format must not become dates. (needs xls support compiled in)
+test19: formulas in xlsx import. (needs xlsx support compiled in)
 
 TODO:
 transpose
