@@ -20,6 +20,16 @@ this could allow future use of registers to copy to and paste from.
 
 *********
 v0.8.6
+12/27/2026: Fix dates shifted by one day in xlsx import and export (PR #1021).
+            NOTE: dates imported from xlsx with previous versions are saved one day ahead in .sc files, and xlsx files exported by them have dates one day behind.
+            Fix xlsx dates and times shifted by daylight saving time.
+            Fix memory leak and uninitialised read in xlsx import.
+            Fix dates shifted by one day in xls import, depending on the time zone.
+            Fix numbers with custom formats imported as dates from xls files, and dates with time imported as numbers.
+            Fix crashes when importing formulas from xlsx files.
+            Added tests 17 to 19 for xlsx dates, xls dates and xlsx formulas.
+            Tests now check that valgrind works before running. Check EXECUTE history leak in tests 11 and 13.
+            Install xlsx libraries in GitHub workflow.
 12/26/2026: Fix undo/redo restoring the wrong sheet limits and modified flag, which could lose rows when saving.
             Fix stale values when a cell depends on another one by more than one path.
             Make file saving safe: a crash or write error no longer destroys the existing .sc file, failed saves are reported, and ":w name" does not overwrite name.sc without "!".
