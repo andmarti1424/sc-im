@@ -18,6 +18,9 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.6
 
+12/28/2026:
+            Fix input of some Unicode characters (ą, ć, ă, Ă) that were taken as arrow keys or backspace (issues 973 and 1015, PR 1022).
+
 12/27/2026:
             Fix @fmt, @chr, @replace and @sval: they were not updated when a cell used in their arguments changed.
             Fix crash of @fmt with an invalid format, and of @replace with an empty cell. Fix memory leak in @chr.
