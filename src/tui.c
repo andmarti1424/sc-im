@@ -227,27 +227,31 @@ int ui_getch(wint_t * wd) {
  * receives * wint_t as a parameter. When a valid key is pressed, its value
  * is then updated in that wint_t variable.
  *
+ * Special keys (arrows, function keys, etc.) are not characters, so they are
+ * handled as ESC.
+ *
  * \param[in] wd
  *
- * \return -1 on ESC press; 0 otherwise
+ * \return -1 on ESC or special key press; 0 otherwise
  */
 
 int ui_getch_b(wint_t * wd) {
     wint_t digraph = 0;
+    int res;
     wtimeout(input_pad, -1);
     move(0, inputline_pos + 1);
-    wget_wch(input_pad, wd);
-    if (*wd == ctl('k')) {
-        wget_wch(input_pad, wd);
-        if (*wd != OKEY_ESC) {
+    res = wget_wch(input_pad, wd);
+    if (res == OK && *wd == ctl('k')) {
+        res = wget_wch(input_pad, wd);
+        if (res == OK && *wd != OKEY_ESC) {
             digraph = *wd;
-            wget_wch(input_pad, wd);
-            if (*wd != OKEY_ESC)
+            res = wget_wch(input_pad, wd);
+            if (res == OK && *wd != OKEY_ESC)
                 *wd = get_digraph(digraph, *wd);
         }
     }
     wtimeout(input_pad, TIMEOUT_CURSES);
-    if ( *wd != OKEY_ESC ) return 0;
+    if ( res == OK && *wd != OKEY_ESC ) return 0;
     return -1;
 }
 

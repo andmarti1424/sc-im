@@ -406,7 +406,8 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
 
         if (destino->expr) {
             syncref(sh, destino->expr);
-            if (get_conf_int("autocalc")) EvalJustOneVertex(sh, destino, 1);
+            // this is done even with noautocalc. if not, the cell would not be in the graph and '@' would not update it
+            EvalJustOneVertex(sh, destino, 1);
             //EvalRange(destino->row, destino->col, destino->row, destino->col);
         }
         /*******************/

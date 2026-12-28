@@ -19,6 +19,10 @@ this could allow future use of registers to copy to and paste from.
 v0.8.6
 
 12/28/2026:
+            Fix pasted formulas that were not updated with '@' when noautocalc is set (issue 915).
+            Fix EDIT mode: special keys after r, f, t, etc. were taken as characters. Now they cancel the command.
+            Added test36.
+
             Fix input of some Unicode characters (ą, ć, ă, Ă) that were taken as arrow keys or backspace (issues 973 and 1015, PR 1022).
 
 12/27/2026:
