@@ -44,10 +44,8 @@
 
 #include <sys/time.h>
 #include <string.h>
-#include <ctype.h>   // for isdigit
 #include <stdlib.h>
 #include <wchar.h>
-#include <wctype.h>
 
 #include "main.h"
 #include "tui.h"
@@ -115,9 +113,11 @@ void handle_input(struct block * buffer) {
 
         // Read new character from stdin
         return_value = ui_getch(&wd);
+        if (return_value == KEY_CODE_YES)
+            wd = OKEY_CURSES(wd);
         d = wd;
 #ifdef MOUSE
-        if (d == KEY_MOUSE) {
+        if (return_value == KEY_CODE_YES && d == OKEY_CURSES(KEY_MOUSE)) {
             if (getmouse (&event) == OK) ui_handle_mouse(event);
             return;
         }
@@ -131,8 +131,8 @@ void handle_input(struct block * buffer) {
         }
 
         // Handle multiplier of commands in NORMAL VISUAL and EDIT modes
-        if ( return_value != -1 && isdigit(d)
-                && ( buffer->value == L'\0' || iswdigit((wchar_t) buffer->value))
+        if ( return_value != -1 && d >= L'0' && d <= L'9'
+                && ( buffer->value == L'\0' || (buffer->value >= L'0' && buffer->value <= L'9'))
                 && ( curmode == NORMAL_MODE || curmode == VISUAL_MODE || curmode == EDIT_MODE )
                 && ( cmd_multiplier || d != L'0' )
                 && ( ! get_conf_int("numeric"))

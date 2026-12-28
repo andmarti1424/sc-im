@@ -42,6 +42,8 @@
  * \brief Header file for macros.c
  */
 
+#include <ncurses.h>
+
 #define BUFFERSIZE      1024   // must be higher than MAX_IB_LEN
 #define MAX_IB_LEN       512   // max input bar length
 
@@ -70,18 +72,20 @@
 #define OKEY_TAB         '\011'
 #define OKEY_ENTER       10
 #define OKEY_SPACE       L' '
-#define OKEY_LEFT        0x104
-#define OKEY_RIGHT       0x105
-#define OKEY_DOWN        0x102
-#define OKEY_UP          0x103
-#define OKEY_DEL         0x14a
-#define OKEY_BS          0x107
+#define OKEY_SPECIAL     0x110000 // above the Unicode range
+#define OKEY_CURSES(key) (OKEY_SPECIAL + (key))
+#define OKEY_LEFT        OKEY_CURSES(KEY_LEFT)
+#define OKEY_RIGHT       OKEY_CURSES(KEY_RIGHT)
+#define OKEY_DOWN        OKEY_CURSES(KEY_DOWN)
+#define OKEY_UP          OKEY_CURSES(KEY_UP)
+#define OKEY_DEL         OKEY_CURSES(KEY_DC)
+#define OKEY_BS          OKEY_CURSES(KEY_BACKSPACE)
 #define OKEY_BS2         0x7f   // some BSDs, Linux distros, SSH/tmux configs
-#define OKEY_HOME        0x106
-#define OKEY_END         0x168
-#define OKEY_PGUP        0x153
-#define OKEY_PGDOWN      0x152
-#define OKEY_F(x)        KEY_F(x)
+#define OKEY_HOME        OKEY_CURSES(KEY_HOME)
+#define OKEY_END         OKEY_CURSES(KEY_END)
+#define OKEY_PGUP        OKEY_CURSES(KEY_PPAGE)
+#define OKEY_PGDOWN      OKEY_CURSES(KEY_NPAGE)
+#define OKEY_F(x)        OKEY_CURSES(KEY_F(x))
 
 //#define metak(x) ((x) | 0x80)
 #define LEFT             0

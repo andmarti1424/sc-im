@@ -191,13 +191,13 @@ void help() {
         switch (option) {
 
         case OKEY_ENTER:
-        case OKEY_DOWN:
+        case KEY_DOWN:
         case 'j':
             if (max >= delta + LINES - 1) delta++;
             break;
 
-        case OKEY_DEL:
-        case OKEY_UP:
+        case KEY_DC:
+        case KEY_UP:
         case 'k':
             if (delta) delta--;
             break;
@@ -208,18 +208,18 @@ void help() {
             break;
 
         case ctl('b'):
-        case OKEY_PGUP:
+        case KEY_PPAGE:
             if (delta - LINES/2 > 0) delta -= LINES/2;
             else if (delta) delta = 0;
             break;
 
         case ctl('f'):
-        case OKEY_PGDOWN:
+        case KEY_NPAGE:
             if (delta + LINES + LINES/2 < max) delta += LINES/2;
             else if (max > delta + LINES) delta = max - 1 - LINES;
             break;
 
-        case OKEY_END:
+        case KEY_END:
         case 'G':
             delta = max - LINES + RESROW;
             break;
@@ -231,7 +231,7 @@ void help() {
             if (c != 'g') break;
 
         case ctl('a'):
-        case OKEY_HOME:
+        case KEY_HOME:
             delta = 0;
             break;
 
@@ -253,7 +253,7 @@ void help() {
 
             int d = wgetch(input_win);
             while (d != OKEY_ENTER && d != OKEY_ESC) {
-                if (d == OKEY_BS || d == OKEY_BS2) {
+                if (d == KEY_BACKSPACE || d == OKEY_BS2) {
                     del_char(hline, strlen(hline) - 1);
                 } else {
                     sprintf(hline + strlen(hline), "%c", d);
@@ -281,7 +281,7 @@ void help() {
             wrefresh(input_win);
             d = wgetch(input_win);
             while (d != OKEY_ENTER && d != OKEY_ESC) {
-                if (d == OKEY_BS || d == OKEY_BS2) {
+                if (d == KEY_BACKSPACE || d == OKEY_BS2) {
                     del_char(word_looked, strlen(word_looked) - 1);
                 } else {
                     //sprintf(word_looked, "%s%c", word_looked, d);

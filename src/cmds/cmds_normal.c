@@ -1200,7 +1200,8 @@ void do_normalmode(struct block * buf) {
         // input of numbers
         default:
         numeric:
-            if ( (isdigit(buf->value) || buf->value == L'-' || buf->value == L'+' ||
+            if ( ((buf->value >= L'0' && buf->value <= L'9') ||
+                  buf->value == L'-' || buf->value == L'+' ||
                   ( buf->value == L'.' &&  get_conf_int("numeric_decimal") )) &&
                 get_conf_int("numeric") ) {
                 if (locked_cell(sh, sh->currow, sh->curcol)) return;
