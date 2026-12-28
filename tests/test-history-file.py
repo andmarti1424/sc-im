@@ -122,6 +122,18 @@ class HistoryFileTest(unittest.TestCase):
         self.assertIn("let A0 = 42", (self.root / "result.sc").read_text())
         self.assertFalse(self.history.exists())
 
+    def test_unicode_input_does_not_trigger_special_keys(self):
+        self.run_session(':int label A0 = "aăĂąćb"\n:w result.sc\n:q!\n'.encode())
+        self.assertIn('label A0 = "aăĂąćb"', (self.root / "result.sc").read_text())
+
+    def test_arrow_keys_still_move_the_cursor(self):
+        self.run_session(b"\x1bOB\x1bOC=42\n:w result.sc\n:q!\n")
+        self.assertIn("let B1 = 42", (self.root / "result.sc").read_text())
+
+    def test_arrow_keys_still_match_mappings(self):
+        self.run_session(b"\x1bOA=42\n:w result.sc\n:q!\n", 'nnoremap "<UP>" "j"\n')
+        self.assertIn("let A1 = 42", (self.root / "result.sc").read_text())
+
     def test_runtime_disable(self):
         self.run_session(b":set nohistory_file\n:int let A0=42\n:q!\n")
         self.assertFalse(self.history.exists())

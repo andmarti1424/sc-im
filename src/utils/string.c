@@ -529,6 +529,7 @@ void uppercase(char * sPtr) {
  */
 
 int sc_isprint(int d) {
+    if (d >= OKEY_SPECIAL) return 0;
     if ( ((d > 31) && (d < 127)) || ((d > 127) && (d < 255)) || iswprint(d) )
         return 1;
     return 0;

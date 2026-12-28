@@ -1466,7 +1466,7 @@ char * ui_query(char * initial_msg) {
     int d = wgetch(input_pad);
 
     while (d != OKEY_ENTER && d != OKEY_ESC) {
-        if (d == OKEY_BS || d == OKEY_BS2) {
+        if (d == KEY_BACKSPACE || d == OKEY_BS2) {
             del_char(hline, strlen(hline) - 1);
         } else {
             sprintf(hline + strlen(hline), "%c", d);

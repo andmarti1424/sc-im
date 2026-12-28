@@ -44,7 +44,6 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>   // for isdigit
 #include <wchar.h>
 #include <wctype.h>
 #include <limits.h>
@@ -2911,7 +2910,7 @@ int is_single_command (struct block * buf, long timeout) {
         else if (buf->value == L'-')        result = EDITION_CMD;
         else if (buf->value == L'+')        result = EDITION_CMD;
 
-        else if (isdigit(buf->value) && get_conf_int("numeric") )
+        else if (buf->value >= L'0' && buf->value <= L'9' && get_conf_int("numeric") )
                                             result = MOVEMENT_CMD; // repeat last command
 
         else if (buf->value == L'.')        result = MOVEMENT_CMD; // repeat last command
