@@ -4,7 +4,7 @@ CHANGES FILE
 Please open a discussion on GitHub to comment on these and other feature requests.
 
 
-Ideas for v0.8.6
+Ideas for v0.8.7
 ----------------
 + argv should have priority over scimrc.
 + rethink overlap. it shows incorrectly if text does not fit in the current LINE
@@ -14,6 +14,12 @@ Ideas for v0.8.6
 this could allow future use of registers to copy to and paste from.
 + registers for yanking
 + use yanklist for added/removed in undo?
+
+
+
+
+
+
 
 *********
 v0.8.6
