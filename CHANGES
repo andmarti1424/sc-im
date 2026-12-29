@@ -18,6 +18,10 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.6
 12/29/2026:
+            Fix build with libxlsxwriter when libxml2 or libzip are not installed (issue 946).
+            Fix commands ignored if they were received with a pipe after the file was loaded. Now they are read until the pipe is closed.
+            Added test42.
+
             Faster load of big files: cells are searched in the dependency graph without going through all of them (issue 998).
             Added test41.
 

@@ -66,13 +66,13 @@
 #include "../utils/string.h"
 #include "../utils/serial_date.h"
 
+extern struct session * session;
+
 #ifdef XLSX
 #include <zip.h>
 #include <libxml/parser.h>
 #include <libxml/tree.h>
 #include "xlsx.h"
-
-extern struct session * session;
 
 /**
  * \brief TODO Document get_xlsx_string()

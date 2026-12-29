@@ -87,7 +87,7 @@ sc-im is based on [sc](https://en.wikipedia.org/wiki/Sc_(spreadsheet_calculator)
 
   - `tmux` / `xclip` / `pbpaste` (for clipboard copy/paste)
   - `gnuplot` (for plots)
-  - `libxlsxreader` (for xls support)
+  - `libxls` (for xls support)
   - `xlsxwriter` (for xlsx export support)
   - `libxml-2.0` and `libzip` (for xlsx/ods import support)
   - `lua` (for Lua scripting)

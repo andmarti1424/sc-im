@@ -412,34 +412,21 @@ void create_structures() {
 
 /**
  * \brief Read commands from stdin, when it is a pipe or a file
- * \details If stdin is the terminal, what was typed while loading is not a list of commands. Those keys are discarded
+ * \details They are read until the other end of the pipe is closed, as they might not be ready yet.
+ * If stdin is the terminal, what was typed while loading is not a list of commands. Those keys are discarded
  * \return none
  */
 void read_stdin() {
     //sc_debug("reading stdin from pipeline");
-    fd_set readfds;
-    FD_ZERO(&readfds);
-    FD_SET(STDIN_FILENO, &readfds);
-    fd_set savefds = readfds;
-    struct timeval timeout;
-    timeout.tv_sec = 0;
-    timeout.tv_usec = 0;
-    FILE * f = stdin;
-    //FILE * f = fopen("/dev/tty", "rw");
     wchar_t stdin_buffer[BUFFERSIZE] = { L'\0' };
 
-    if (! isatty(STDIN_FILENO) && select(1, &readfds, NULL, NULL, &timeout)) {
-        //sc_debug("there is data");
-        while (f != NULL && fgetws(stdin_buffer, BUFFERSIZE, f) != NULL) {
+    if (! isatty(STDIN_FILENO) && ! get_conf_int("version") && ! get_conf_int("help")) {
+        while (fgetws(stdin_buffer, BUFFERSIZE, stdin) != NULL) {
             sc_debug("Interp will receive: %ls", stdin_buffer);
             send_to_interp(stdin_buffer);
         }
-        fflush(f);
-    } else {
-        //sc_debug("there is NO data");
     }
-    readfds = savefds;
-    if (f != NULL) fclose(f);
+    fclose(stdin);
 
     if ( ! freopen("/dev/tty", "rw", stdin) && ! get_conf_int("quit_afterload")) {
         perror(NULL);

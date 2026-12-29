@@ -2182,6 +2182,8 @@ Commands for handling cell content:
     sc-im can read data from a external script, either through a pipeline or
     redirection.
     This enables sc-im to be used as a non-interactive calculator.
+    All the commands are read until the pipe is closed. If sc-im is run by a
+    program that keeps it open, add '< /dev/null' to not wait for them.
 
     It can also be run interactively without the ncurses interface if you pass
     the --nocurses flag.
