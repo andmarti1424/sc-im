@@ -44,6 +44,11 @@
 
 #include "sc.h"
 
+/* The vertices are kept in a list ordered by sheet, row and column. To not go through all of it when looking for one,
+ * there are also shortcuts (a skip list): one of each 4 vertices is in the list of the first level, one of each 16 in
+ * the second one, and so on. */
+#define GRAPH_LEVELS 8
+
 typedef struct vertexTag {
     struct ent * ent;
     struct sheet * sheet;
@@ -52,6 +57,8 @@ typedef struct vertexTag {
     struct edgeTag * edges;
     struct edgeTag * back_edges;
     struct vertexTag * next;
+    struct vertexTag * skip[GRAPH_LEVELS]; // next vertex of each level of shortcuts
+    int levels;                            // number of levels this vertex is in
 } vertexT;
 
 /* For each edge, we need a link to the vertex it connects to and a link to the next edge w.r.t source vertex */
@@ -62,6 +69,8 @@ typedef struct edgeTag {
 
 typedef struct graphCDT {
   vertexT * vertices;
+  vertexT * skip[GRAPH_LEVELS];            // first vertex of each level of shortcuts
+  int unordered;                           // set if cells were moved: the shortcuts can not be used until it is rebuilt
 } graphCDT;
 
 typedef struct graphCDT * graphADT;
@@ -73,6 +82,7 @@ vertexT * getVertex(graphADT graph, struct sheet * sh, struct ent * ent, int cre
 void GraphAddEdge(vertexT * from, vertexT * to);
 int GraphEdgeExists(vertexT * from, vertexT * to);
 void GraphRemoveEdges(struct sheet * sh, struct ent * ent);
+void GraphSetUnordered();
 void print_vertexs();
 
 void destroy_list_edges(edgeT * e);

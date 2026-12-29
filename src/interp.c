@@ -618,7 +618,7 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
             }
             return total > 0 ? total : 1;
         }
-    default:    sc_error ("Illegal numeric expression");
+    default:    if (show_eval_errors()) sc_error ("Illegal numeric expression");
                 exprerr = 1;
     }
     cellerror = CELLERROR;
@@ -818,7 +818,7 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
              return (p);
     }
     default:
-             sc_error("Illegal string expression");
+             if (show_eval_errors()) sc_error("Illegal string expression");
              exprerr = 2;
              return (NULL);
     }
@@ -1567,6 +1567,7 @@ void let(struct roman * roman, struct sheet * sh, struct ent * v, struct enode *
 
     double val;
     unsigned isconstant = constant(e);
+    exprerr = 0; // it could be set by the formula of other cell
 
     // forget what the previous formula depends on. a constant does not replace a string formula
     if (v->expr && ! (isconstant && v->flags & is_strexpr)) GraphRemoveEdges(sh, v);
@@ -1576,7 +1577,6 @@ void let(struct roman * roman, struct sheet * sh, struct ent * v, struct enode *
     if (roman->loading && ! isconstant)
         val = (double) 0.0;
     else {
-        exprerr = 0;
         (void) signal(SIGFPE, eval_fpe);
         if (setjmp(fpe_save)) {
             sc_error("Floating point exception in cell %s", v_name(v->row, v->col));

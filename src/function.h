@@ -55,6 +55,7 @@ double dostddev(struct sheet * sh, int minr, int minc, int maxr, int maxc, struc
 double domax(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct enode * e);
 double domin(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct enode * e);
 double dodts(int e1, int e2, int e3);
+int show_eval_errors();
 double dotts(int hr, int min, int sec);
 double dotime(int which, double when);
 double doston(char * s);

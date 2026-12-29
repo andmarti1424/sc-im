@@ -137,7 +137,7 @@ static int get_index(struct sheet * sh, struct ent * ent, int minr, int minc, in
         *r = minr + (int) eval(sh, ent, val, rebuild_graph) - 1;
         *c = minc;
     } else {
-        sc_error("Improper indexing operation");
+        if (show_eval_errors()) sc_error("Improper indexing operation");
         return -1;
     }
     return 0;
@@ -576,13 +576,13 @@ double domin(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct e
 int mdays[12]={ 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
 
 /**
- * \brief Check if the errors of the date functions have to be shown
+ * \brief Check if the errors found when evaluating a formula have to be shown
  * \details While a file is being loaded, the formulas are evaluated just to have their
  * dependencies, and the cells they need might not have a value yet. All of them are
  * evaluated again once it is loaded.
  * \return 1 if so
  */
-static int show_date_errors() {
+int show_eval_errors() {
     return ! session->cur_doc->loading;
 }
 
@@ -617,7 +617,7 @@ double dodts(int e1, int e2, int e3) {
     t.tm_isdst = -1;
 
     if (mo < 0 || mo > 11 || day < 1 || day > mdays[mo] || (secs = mktime(&t)) == -1) {
-        if (show_date_errors()) {
+        if (show_eval_errors()) {
             if (day == 0)
                 sc_info("@dts: day = 0, possible error");
             else
@@ -640,7 +640,7 @@ double dodts(int e1, int e2, int e3) {
  */
 double dotts(int hr, int min, int sec) {
     if (hr < 0 || hr > 23 || min < 0 || min > 59 || sec < 0 || sec > 59) {
-        if (show_date_errors()) sc_error ("@tts: Invalid argument");
+        if (show_eval_errors()) sc_error ("@tts: Invalid argument");
         cellerror = CELLERROR;
         return ((double) 0);
     }
@@ -686,7 +686,7 @@ double dotime(int which, double when) {
     if (! cached || when != t_cache) {
         tp = value_to_tm(when);
         if (tp == NULL) {
-            if (show_date_errors()) sc_error("@%s: date out of range", which == HOUR ? "hour" : which == MINUTE ? "minute" :
+            if (show_eval_errors()) sc_error("@%s: date out of range", which == HOUR ? "hour" : which == MINUTE ? "minute" :
                 which == SECOND ? "second" : which == MONTH ? "month" : which == DAY ? "day" : "year");
             cellerror = CELLERROR;
             return ((double) 0);
@@ -898,7 +898,7 @@ char * dodate(double tloc, char * fmtstr) {
     char * p;
 
     if (value_to_tm(tloc) == NULL) {
-        if (show_date_errors()) sc_error("@date: date out of range");
+        if (show_eval_errors()) sc_error("@date: date out of range");
         cellerror = CELLERROR;
         if (fmtstr) scxfree(fmtstr);
         return ((char *) 0);

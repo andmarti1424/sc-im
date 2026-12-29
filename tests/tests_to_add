@@ -37,3 +37,5 @@ test36: pasted formulas are updated when the cells they need change, also with n
 test37: cells emptied when others depend on them (issues 980, 981, 982), long lines with errors (issue 979), goto of a text that does not exist (issue 983), and formulas and texts of more than 1024 characters. (needs python3)
 test38: functions that work with dates: errors shown when loading a file and cells that depend on them (issue 923), dates out of range, numeric formulas entered as text (issue 868), and export of cells with text and date (issue 875). (needs python3)
 test39: marks: the ones that are not valid (issue 1020), and marks of ranges. (needs python3)
+test40: keys pressed while a file is being loaded, and errors of the formulas shown when loading (issue 998). (needs python3)
+test41: search of cells in the dependency graph: big files (issue 998), and cells updated after adding, removing and moving others. (needs python3)

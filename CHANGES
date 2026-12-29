@@ -18,6 +18,14 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.6
 12/29/2026:
+            Faster load of big files: cells are searched in the dependency graph without going through all of them (issue 998).
+            Added test41.
+
+            Fix sc-im not responding if a key was pressed while loading a file (issue 998).
+            Errors of the formulas do not stop the load of a file any more. Just the ones that remain are shown at the end.
+            Fix formulas lost when loading a file, if they were after a formula with an error.
+            Added test40.
+
             Fix out of bounds read and write with marks that are not valid, both in a file and with the keyboard (issue 1020).
             Fix crash when saving a file that has a marked range with hidden rows or columns.
             Fix crash after using the mark of a range with R, or after changing a mark that was used to create a marked range.

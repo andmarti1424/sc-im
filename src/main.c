@@ -411,7 +411,8 @@ void create_structures() {
 
 
 /**
- * \brief read_stdin()
+ * \brief Read commands from stdin, when it is a pipe or a file
+ * \details If stdin is the terminal, what was typed while loading is not a list of commands. Those keys are discarded
  * \return none
  */
 void read_stdin() {
@@ -427,7 +428,7 @@ void read_stdin() {
     //FILE * f = fopen("/dev/tty", "rw");
     wchar_t stdin_buffer[BUFFERSIZE] = { L'\0' };
 
-    if (select(1, &readfds, NULL, NULL, &timeout)) {
+    if (! isatty(STDIN_FILENO) && select(1, &readfds, NULL, NULL, &timeout)) {
         //sc_debug("there is data");
         while (f != NULL && fgetws(stdin_buffer, BUFFERSIZE, f) != NULL) {
             sc_debug("Interp will receive: %ls", stdin_buffer);
@@ -444,6 +445,7 @@ void read_stdin() {
         perror(NULL);
         exit(-1);
     }
+    if (! get_conf_int("nocurses")) flushinp();
     //sc_debug("finish reading");
 }
 

@@ -107,9 +107,84 @@ extern struct session * session;
  * \return An empty graph
  */
 graphADT GraphCreate() {
-   graphADT emptyGraph = (graphCDT *) malloc(sizeof(graphCDT));
-   emptyGraph->vertices = NULL;
+   graphADT emptyGraph = (graphCDT *) calloc(1, sizeof(graphCDT));
    return emptyGraph;
+}
+
+
+/**
+ * \brief Check if a vertex is before the position of a cell
+ * \return 1 if so
+ */
+static int vertex_is_before(vertexT * v, struct sheet * sh, struct ent * ent) {
+    if (v->sheet->id != sh->id) return v->sheet->id < sh->id;
+    if (v->ent->row != ent->row) return v->ent->row < ent->row;
+    return v->ent->col < ent->col;
+}
+
+
+/**
+ * \brief Look for the last vertex that is before the position of a cell
+ * \param[in] graph
+ * \param[in] sh
+ * \param[in] ent
+ * \param[out] prev if not NULL, the last one of each level of shortcuts. NULL in the levels where there is none
+ * \return the vertex. NULL if there is none
+ */
+static vertexT * last_vertex_before(graphADT graph, struct sheet * sh, struct ent * ent, vertexT ** prev) {
+    vertexT * v = NULL, * next;
+    int i;
+    for (i = GRAPH_LEVELS - 1; i >= 0 && ! graph->unordered; i--) {
+        while ((next = v ? v->skip[i] : graph->skip[i]) != NULL && vertex_is_before(next, sh, ent)) v = next;
+        if (prev != NULL) prev[i] = v;
+    }
+    while ((next = v ? v->next : graph->vertices) != NULL && vertex_is_before(next, sh, ent)) v = next;
+    return v;
+}
+
+
+/**
+ * \brief Set that some cells are being moved, and others are not
+ * \details The vertices might not be ordered until the graph is rebuilt, and a shortcut could skip the one that is needed
+ * \return none
+ */
+void GraphSetUnordered() {
+    if (graph != NULL) graph->unordered = 1;
+}
+
+
+/**
+ * \brief Number of levels of shortcuts for a new vertex
+ * \return 0 for three of each four vertices, 1 for three of each four of the others, and so on
+ */
+static int new_vertex_levels() {
+    static unsigned int seed = 2463534242u; // rand() is not used, to not change what others get from it
+    seed ^= seed << 13;
+    seed ^= seed >> 17;
+    seed ^= seed << 5;
+    unsigned int bits = seed;
+    int levels = 0;
+    while (levels < GRAPH_LEVELS && (bits & 3) == 0) {
+        levels++;
+        bits >>= 2;
+    }
+    return levels;
+}
+
+
+/**
+ * \brief Remove a vertex from the shortcuts
+ * \details The vertex is looked for by its address, as the cells might be being moved
+ * \return none
+ */
+static void remove_vertex_shortcuts(graphADT graph, vertexT * v) {
+    int i;
+    for (i = 0; i < v->levels; i++) {
+        vertexT ** link = &graph->skip[i];
+        while (*link != NULL && *link != v) link = &(*link)->skip[i];
+        if (*link != NULL) *link = v->skip[i];
+    }
+    v->levels = 0;
 }
 
 
@@ -129,44 +204,22 @@ vertexT * GraphAddVertex(graphADT graph, struct sheet * sh, struct ent * ent) {
     //    return NULL;
     //}
     //sc_debug("will add vertex %d %d ", ent->row, ent->col);
-    vertexT * newVertex = (vertexT *) malloc(sizeof(vertexT));
-    newVertex->visited = 0;
-    newVertex->eval_visited = 0;
+    vertexT * newVertex = (vertexT *) calloc(1, sizeof(vertexT));
     newVertex->ent = ent;
     newVertex->sheet = sh;
-    newVertex->edges = NULL;
-    newVertex->back_edges = NULL;
-    newVertex->next = NULL;
+    newVertex->levels = graph->unordered ? 0 : new_vertex_levels();
 
-    vertexT * temp_ant = NULL;
-    vertexT * tempNode = NULL;
-
-    // first element added to the list
-    if( graph->vertices == NULL) {
-        graph->vertices = newVertex;
-
-    // append in first position
-    } else if (
-               (sh->id < graph->vertices->sheet->id) ||
-               (sh->id == graph->vertices->sheet->id && ent->row < graph->vertices->ent->row) ||
-               (sh->id == graph->vertices->sheet->id && ent->row == graph->vertices->ent->row && ent->col < graph->vertices->ent->col)
-              ) {
-        newVertex->next = graph->vertices;
-        graph->vertices = newVertex;
-
-    // append in second position or after that, keeping it ordered
-    } else {
-        tempNode = graph->vertices;
-        temp_ant = tempNode;
-        while (tempNode != NULL && (
-                sh->id > tempNode->sheet->id ||
-               (sh->id == tempNode->sheet->id && ent->row > tempNode->ent->row) ||
-               (sh->id == tempNode->sheet->id && ent->row == tempNode->ent->row && ent->col > tempNode->ent->col))) {
-            temp_ant = tempNode;
-            tempNode = temp_ant->next;
-        }
-        temp_ant->next = newVertex;
-        newVertex->next = tempNode;
+    // add it after the last one that is before it, both in the list and in the shortcuts
+    vertexT * prev[GRAPH_LEVELS];
+    vertexT * last = last_vertex_before(graph, sh, ent, prev);
+    vertexT ** link = last ? &last->next : &graph->vertices;
+    newVertex->next = *link;
+    *link = newVertex;
+    int i;
+    for (i = 0; i < newVertex->levels; i++) {
+        link = prev[i] ? &prev[i]->skip[i] : &graph->skip[i];
+        newVertex->skip[i] = *link;
+        *link = newVertex;
     }
     //sc_debug("Added vertex %d %d in the graph", ent->row, ent->col) ;
     return newVertex;
@@ -189,21 +242,9 @@ vertexT * GraphAddVertex(graphADT graph, struct sheet * sh, struct ent * ent) {
  */
 vertexT * getVertex(graphADT graph, struct sheet * sh, struct ent * ent, int create) {
    if (graph == NULL || ent == NULL || sh == NULL || (graph->vertices == NULL && !create)) return NULL;
-   vertexT * temp = graph->vertices;
-   //sc_debug("getVertex - looking for %d %d, create:%d", ent->row, ent->col, create);
-   while (temp != NULL
-           &&
-               ((sh->id > temp->sheet->id) ||
-                (sh->id == temp->sheet->id && ent->row > temp->ent->row) ||
-                (sh->id == temp->sheet->id && ent->row == temp->ent->row && ent->col >= temp->ent->col)
-               ) ){
-       //sc_debug("this vertex exists: %d %d", temp->ent->row, temp->ent->col);
-       if (temp->sheet == sh && temp->ent->row == ent->row && temp->ent->col == ent->col) {
-           //sc_debug("found vertex: %d %d", temp->ent->row, temp->ent->col);
-           return temp;
-       }
-       temp = temp->next;
-   }
+   vertexT * last = last_vertex_before(graph, sh, ent, NULL);
+   vertexT * v = last ? last->next : graph->vertices;
+   if (v != NULL && v->sheet == sh && v->ent->row == ent->row && v->ent->col == ent->col) return v;
    //sc_debug("not found vertex: %d %d", ent->row, ent->col);
 
 
@@ -431,6 +472,7 @@ void destroy_vertex(struct sheet * sh, struct ent * ent) {
 
    destroy_list_edges(v_cur->back_edges);
    v_cur->back_edges = NULL;
+   remove_vertex_shortcuts(graph, v_cur);
 
    // if vertex to free was the first one..
    if (graph->vertices && graph->vertices->ent->row == ent->row && graph->vertices->ent->col == ent->col && graph->vertices->sheet == sh)
