@@ -266,10 +266,16 @@ int ui_getch_b(wint_t * wd) {
 void ui_sc_msg(char * s, int type, ...) {
     if (get_conf_int("quiet")) return;
     if (type == DEBUG_MSG && ! get_conf_int("debug")) return;
-    char t[BUFFERSIZE];
     va_list args;
     va_start(args, type);
-    vsprintf (t, s, args);
+    int len = vsnprintf(NULL, 0, s, args);
+    va_end(args);
+    if (len < 0) return;
+    char * t = malloc(len + 1);
+    if (t == NULL) return;
+    va_start(args, type);
+    vsnprintf(t, len + 1, s, args);
+    va_end(args);
     if ( ! get_conf_int("nocurses")) {
 #ifdef USECOLORS
         if (type == ERROR_MSG)
@@ -308,7 +314,7 @@ void ui_sc_msg(char * s, int type, ...) {
             fprintf(stderr, "%s\n", t);
         fflush(stderr);
     }
-    va_end(args);
+    free(t);
     return;
 }
 
@@ -948,7 +954,7 @@ int ui_show_content(WINDOW * win, int nb_mobile_rows, int nb_mobile_cols) {
 
             // If a string exists
             if ((*p) && (*p)->label) {
-                strcpy(text, (*p)->label);
+                str_copy_cut(text, (*p)->label, sizeof(text));
                 align = 1;                               // right alignment
                 if ((*p)->flags & is_label) {            // center alignment
                     align = 0;
@@ -1129,7 +1135,8 @@ void ui_add_cell_detail(char * d, struct ent * p1) {
             strcat(d, "|\"");
         else
             strcat(d, (p1->flags & is_leftflush) ? "<\"" : ">\"");
-        strcat(d, p1->label);
+        // d has FBUFLEN bytes. leave space for what is added next
+        str_copy_cut(d + strlen(d), p1->label, FBUFLEN - 100);
         strcat(d, "\" ");
     }
 
@@ -1217,7 +1224,7 @@ void ui_show_celldetails() {
 
     // show format
     if ((p1) && p1->format)
-        sprintf(head + strlen(head), "(%s) ", p1->format);
+        snprintf(head + strlen(head), FBUFLEN - strlen(head), "(%.*s) ", FBUFLEN - 100, p1->format);
     else
         sprintf(head + strlen(head), "(%d %d %d) ", sh->fwidth[sh->curcol], sh->precision[sh->curcol], sh->realfmt[sh->curcol]);
     mvwprintw(input_win, 0, il_pos, "%s", head);
@@ -1240,11 +1247,11 @@ void ui_show_celldetails() {
     ui_add_cell_detail(head, p1);
 
     // cut string if its too large!
-    if (strlen(head) > COLS - il_pos - 1) {
-        head[COLS - il_pos - 1 - 19]='>';
-        head[COLS - il_pos - 1 - 18]='>';
-        head[COLS - il_pos - 1 - 17]='>';
-        head[COLS - il_pos - 1 - 16]='\0';
+    int space = COLS - il_pos - 1;
+    if ((int) strlen(head) > space) {
+        // nothing is shown if there is no space, for instance after a long formula
+        if (space >= 19) strcpy(head + space - 19, ">>>");
+        else head[0] = '\0';
     }
 
     mvwprintw(input_win, 0, il_pos, "%s", head);
@@ -1262,7 +1269,8 @@ void ui_show_celldetails() {
  */
 
 void yyerror(char * err) {
-    mvwprintw(input_pad, 0, 0, "%s: %.*s<=%s", err, linelim, line, line + linelim);
+    int pos = linelim < 0 ? 0 : linelim;
+    mvwprintw(input_pad, 0, 0, "%s: %.*s<=%s", err, pos, line, line + pos);
     ui_refresh_pad(0);
     return;
 }

@@ -447,7 +447,6 @@ command:
     |    S_LET var_or_range '='
                                   {
                                   // TODO get this code out of gram.y - reeval cells that depends on $2
-                                  extern graphADT graph;
                                   struct roman * roman = session->cur_doc;
                                   struct sheet * sh = roman->cur_sh;
 #ifdef UNDO
@@ -457,7 +456,8 @@ command:
                                   copy_to_undostruct(sh, $2.left.vp->row, $2.left.vp->col, $2.left.vp->row, $2.left.vp->col, UNDO_DEL, HANDLE_DEPS, NULL);
 #endif
 
-                                  if (getVertex(graph, sh, lookat(sh, $2.left.vp->row, $2.left.vp->col), 0) != NULL) destroy_vertex(sh, lookat(sh, $2.left.vp->row, $2.left.vp->col));
+                                  // the vertex is kept, since other cells can depend on this one
+                                  if ($2.left.vp->expr && !($2.left.vp->flags & is_strexpr)) GraphRemoveEdges(sh, $2.left.vp);
 
                                   $2.left.vp->v = (double) 0.0;
                                   if ($2.left.vp->expr && !($2.left.vp->flags & is_strexpr)) {

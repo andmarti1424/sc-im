@@ -1362,12 +1362,12 @@ void str_search(struct sheet * sh, char * s, int firstrow, int firstcol, int las
                     if (p->format) {
                         if (*(p->format) == ctl('d')) {
                             time_t i = (time_t) (p->v);
-                            strftime(line, sizeof(line), (p->format)+1,
+                            strftime(line, FBUFLEN, (p->format)+1,
                             localtime(&i));
                         } else
-                            format(p->format, sh->precision[c], p->v, line, sizeof(line));
+                            format(p->format, sh->precision[c], p->v, line, FBUFLEN);
                     } else
-                        engformat(sh->realfmt[c], sh->fwidth[c], sh->precision[c], p->v, line, sizeof(line));
+                        engformat(sh->realfmt[c], sh->fwidth[c], sh->precision[c], p->v, line, FBUFLEN);
                 }
             }
         } else if (gs.g_type == G_XSTR) {
@@ -2239,6 +2239,58 @@ void label(struct ent * v, char * s, int flushdir) {
 
 
 /**
+ * \brief Make sure that there is space in line for a number of bytes
+ * \details The content is kept, but line can change its address.
+ * \param[in] size it includes the final \0
+ * \return none
+ */
+void line_reserve(size_t size) {
+    static size_t line_size = 0;
+    if (size <= line_size) return;
+
+    size_t new_size = line_size ? line_size : FBUFLEN;
+    while (new_size < size) new_size *= 2;
+
+    char * p = realloc(line, new_size);
+    if (p == NULL) {
+        fprintf(stderr, "Not enough memory\n");
+        exit(1);
+    }
+    if (line == NULL) p[0] = '\0';
+    line = p;
+    line_size = new_size;
+    return;
+}
+
+
+/**
+ * \brief Add a string to line, at linelim
+ * \param[in] s
+ * \return none
+ */
+void line_add_str(const char * s) {
+    size_t len = strlen(s);
+    line_reserve(linelim + len + 1);
+    memcpy(line + linelim, s, len + 1);
+    linelim += len;
+    return;
+}
+
+
+/**
+ * \brief Add a character to line, at linelim
+ * \param[in] c
+ * \return none
+ */
+void line_add_char(char c) {
+    line_reserve(linelim + 2);
+    line[linelim++] = c;
+    line[linelim] = '\0';
+    return;
+}
+
+
+/**
  * \brief decodev()
  * \param[in] v
  * \return none
@@ -2246,25 +2298,25 @@ void label(struct ent * v, char * s, int flushdir) {
 void decodev(struct ent_ptr v) {
     struct range * r;
     if (v.sheet != NULL) {
-        (void) sprintf(line + linelim, "{\"%s\"}!", v.sheet->name);
-        linelim += strlen(line + linelim);
+        line_add_str("{\"");
+        line_add_str(v.sheet->name);
+        line_add_str("\"}!");
     }
     //if ( ! v.vp || v.vp->flags & is_deleted)
     //    (void) sprintf(line + linelim, "@ERR");
     //else
     if ( !find_range( (char *) 0, 0, v.vp, v.vp, &r) && !r->r_is_range) {
-        (void) sprintf(line+linelim, "%s", r->r_name);
-        linelim += strlen(line + linelim);
+        line_add_str(r->r_name);
     } else if (v.vf == GET_ENT) {
-        sprintf(line + linelim, "@getent(");
-        linelim += strlen(line + linelim);
+        line_add_str("@getent(");
         if (v.expr && v.expr->e.o.left) decompile(v.expr->e.o.left, 0);
-        line[linelim++] = ',';
+        line_add_char(',');
         if (v.expr && v.expr->e.o.right) decompile(v.expr->e.o.right, 0);
-        line[linelim++] = ')';
+        line_add_char(')');
     } else {
-        (void) sprintf( line + linelim, "%s%s%s%d", v.vf & FIX_COL ? "$" : "", coltoa(v.vp->col), v.vf & FIX_ROW ? "$" : "", v.vp->row);
-        linelim += strlen(line + linelim);
+        char ref[32];
+        (void) snprintf(ref, sizeof(ref), "%s%s%s%d", v.vf & FIX_COL ? "$" : "", coltoa(v.vp->col), v.vf & FIX_ROW ? "$" : "", v.vp->row);
+        line_add_str(ref);
     }
     return;
 }
@@ -2303,7 +2355,7 @@ void decompile_list(struct enode *p) {
     if (!p) return;
     decompile_list(p->e.o.left);    /* depth first */
     decompile(p->e.o.right, 0);
-    line[linelim++] = ',';
+    line_add_char(',');
 }
 
 
@@ -2314,7 +2366,7 @@ void decompile_list(struct enode *p) {
  * \return none
  */
 void decompile(struct enode *e, int priority) {
-    char *s;
+    char num[32];
     if (e) {
     int mypriority;
     switch (e->op) {
@@ -2329,26 +2381,24 @@ void decompile(struct enode *e, int priority) {
     case '*': case '/': case '%': mypriority = 10; break;
     case '^': mypriority = 12; break;
     }
-    if (mypriority<priority) line[linelim++] = '(';
+    if (mypriority<priority) line_add_char('(');
     switch (e->op) {
     case 'f':
-            for (s="@fixed "; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@fixed ");
             decompile(e->e.o.left, 30);
             break;
     case 'F':
-            for (s="(@fixed)"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("(@fixed)");
             decompile(e->e.o.left, 30);
             break;
     case 'm':
-            if (priority != 0) line[linelim++] = '(';
-            line[linelim++] = '-';
+            if (priority != 0) line_add_char('(');
+            line_add_char('-');
             decompile(e->e.o.left, 30);
-            if (priority != 0) line[linelim++] = ')';
+            if (priority != 0) line_add_char(')');
             break;
     case '!':
-            line[linelim++] = '!';
+            line_add_char('!');
             decompile(e->e.o.left, 30);
             break;
     case O_VAR:
@@ -2356,13 +2406,14 @@ void decompile(struct enode *e, int priority) {
             break;
 
     case O_CONST:
-            (void) sprintf(line+linelim, "%.15g", e->e.k);
-            linelim += strlen(line+linelim);
+            (void) snprintf(num, sizeof(num), "%.15g", e->e.k);
+            line_add_str(num);
             break;
 
     case O_SCONST:
-            (void) sprintf(line+linelim, "\"%s\"", e->e.s);
-            linelim += strlen(line+linelim);
+            line_add_char('"');
+            line_add_str(e->e.s);
+            line_add_char('"');
             break;
 
     case SUM    : index_arg("@sum", e); break;
@@ -2405,8 +2456,7 @@ void decompile(struct enode *e, int priority) {
     case DAY:    one_arg("@day(", e); break;
     case YEAR:   one_arg("@year(", e); break;
     case NOW:
-            for (s = "@now"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@now");
             break;
     case DATE:
             if (e->e.o.right)
@@ -2447,85 +2497,68 @@ void decompile(struct enode *e, int priority) {
     case VLOOKUP: two_arg_index("@vlookup", e); break;
     case IF:    three_arg("@if(", e); break;
     case MYROW:
-            for (s = "@myrow"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@myrow");
             break;
     case MYCOL:
-            for (s = "@mycol"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@mycol");
             break;
     case LASTROW:
-            for (s = "@lastrow"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@lastrow");
             break;
     case LASTCOL:
-            for (s = "@lastcol"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@lastcol");
             break;
     case COLTOA:   one_arg( "@coltoa(", e); break;
     case CHR:      one_arg( "@chr(", e); break;
     case FILENAME: one_arg( "@filename(", e); break;
     case NUMITER:
-            for (s = "@numiter"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@numiter");
             break;
     case ERR_:
-            for (s = "@err"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@err");
             break;
     case REF_:
-            for (s = "@ref"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@ref");
             break;
     case PI_:
-            for (s = "@pi"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@pi");
             break;
     case BLACK:
-            for (s = "@black"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@black");
             break;
     case RED:
-            for (s = "@red"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@red");
             break;
     case GREEN:
-            for (s = "@green"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@green");
             break;
     case YELLOW:
-            for (s = "@yellow"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@yellow");
             break;
     case BLUE:
-            for (s = "@blue"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@blue");
             break;
     case MAGENTA:
-            for (s = "@magenta"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@magenta");
             break;
     case CYAN:
-            for (s = "@cyan"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@cyan");
             break;
     case WHITE:
-            for (s = "@white"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@white");
             break;
     case DEFAULT_COLOR:
-            for (s = "@default_color"; (line[linelim++] = *s++); );
-            linelim--;
+            line_add_str("@default_color");
             break;
     case FACT:    one_arg("@fact(", e); break;
     default:
             decompile(e->e.o.left, mypriority);
-            line[linelim++] = e->op;
+            line_add_char(e->op);
             decompile(e->e.o.right, mypriority+1);
             break;
     }
-    if (mypriority<priority) line[linelim++] = ')';
-    } else line[linelim++] = '?';
+    if (mypriority<priority) line_add_char(')');
+    } else line_add_char('?');
 }
 
 
@@ -2540,15 +2573,14 @@ void index_arg(char *s, struct enode *e) {
         two_arg_index(s, e);
         return;
     }
-    for (; (line[linelim++] = *s++); );
-    linelim--;
+    line_add_str(s);
     range_arg("(", e->e.o.left);
     linelim--;
     if (e->e.o.right) {
-        line[linelim++] = ',';
+        line_add_char(',');
         decompile(e->e.o.right, 0);
     }
-    line[linelim++] = ')';
+    line_add_char(')');
 }
 
 
@@ -2559,15 +2591,14 @@ void index_arg(char *s, struct enode *e) {
  * \return none
  */
 void two_arg_index(char *s, struct enode *e) {
-    for (; (line[linelim++] = *s++); );
-    linelim--;
+    line_add_str(s);
     range_arg("(", e->e.o.left);
     linelim--;
-    line[linelim++] = ',';
+    line_add_char(',');
     decompile(e->e.o.right->e.o.left, 0);
-    line[linelim++] = ',';
+    line_add_char(',');
     decompile(e->e.o.right->e.o.right, 0);
-    line[linelim++] = ')';
+    line_add_char(')');
 }
 
 
@@ -2578,11 +2609,10 @@ void two_arg_index(char *s, struct enode *e) {
  * \return none
  */
 void list_arg(char *s, struct enode *e) {
-    for (; (line[linelim++] = *s++); );
-    linelim--;
+    line_add_str(s);
 
     decompile(e->e.o.right, 0);
-    line[linelim++] = ',';
+    line_add_char(',');
     decompile_list(e->e.o.left);
     line[linelim - 1] = ')';
 }
@@ -2595,10 +2625,9 @@ void list_arg(char *s, struct enode *e) {
  * \return none
  */
 void one_arg(char *s, struct enode *e) {
-    for (; (line[linelim++] = *s++); );
-    linelim--;
+    line_add_str(s);
     decompile(e->e.o.left, 0);
-    line[linelim++] = ')';
+    line_add_char(')');
 }
 
 
@@ -2609,12 +2638,11 @@ void one_arg(char *s, struct enode *e) {
  * \return none
  */
 void two_arg(char *s, struct enode *e) {
-    for (; (line[linelim++] = *s++); );
-    linelim--;
+    line_add_str(s);
     decompile(e->e.o.left, 0);
-    line[linelim++] = ',';
+    line_add_char(',');
     decompile (e->e.o.right, 0);
-    line[linelim++] = ')';
+    line_add_char(')');
 }
 
 
@@ -2625,14 +2653,13 @@ void two_arg(char *s, struct enode *e) {
  * \return none
  */
 void three_arg(char *s, struct enode *e) {
-    for (; (line[linelim++] = *s++); );
-    linelim--;
+    line_add_str(s);
     decompile(e->e.o.left, 0);
-    line[linelim++] = ',';
+    line_add_char(',');
     decompile(e->e.o.right->e.o.left, 0);
-    line[linelim++] = ',';
+    line_add_char(',');
     decompile (e->e.o.right->e.o.right, 0);
-    line[linelim++] = ')';
+    line_add_char(')');
 }
 
 
@@ -2645,17 +2672,15 @@ void three_arg(char *s, struct enode *e) {
 void range_arg(char *s, struct enode *e) {
     struct range *r;
 
-    for (; (line[linelim++] = *s++); );
-    linelim--;
+    line_add_str(s);
     if ( ! find_range((char *)0, 0, e->e.r.left.vp, e->e.r.right.vp, &r) && r->r_is_range) {
-        (void) sprintf(line+linelim, "%s", r->r_name);
-        linelim += strlen(line+linelim);
+        line_add_str(r->r_name);
     } else {
         decodev(e->e.r.left);
-        line[linelim++] = ':';
+        line_add_char(':');
         decodev(e->e.r.right);
     }
-    line[linelim++] = ')';
+    line_add_char(')');
 }
 
 
@@ -2669,8 +2694,10 @@ void range_arg(char *s, struct enode *e) {
 void editfmt(struct sheet * sh, int row, int col) {
     struct ent * p = lookat(sh, row, col);
     if (p->format) {
-        (void) sprintf(line, "fmt %s \"%s\"", v_name(row, col), p->format);
+        (void) sprintf(line, "fmt %s \"", v_name(row, col));
         linelim = strlen(line);
+        line_add_str(p->format);
+        line_add_char('"');
     }
 }
 
@@ -2737,15 +2764,11 @@ void edits(struct sheet * sh, int row, int col, int saveinfile) {
     if (p->flags & is_strexpr && p->expr) {
     editexp(sh, row, col);
     } else if (p->label) {
-        if (saveinfile) {
-            (void) sprintf(line+linelim, "\"%s\"", p->label);
-        } else {
-            (void) sprintf(line+linelim, "%s", p->label);
-        }
-        linelim += strlen(line+linelim);
+        if (saveinfile) line_add_char('"');
+        line_add_str(p->label);
+        if (saveinfile) line_add_char('"');
     } else {
-        (void) sprintf(line+linelim, "\"");
-        linelim += 1;
+        line_add_char('"');
     }
  }
 

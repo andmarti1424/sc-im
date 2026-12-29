@@ -42,6 +42,7 @@
  * \brief TODO Write a tbrief file description.
  */
 
+#include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
 #include <wctype.h>
@@ -662,8 +663,24 @@ void del_for_char() {       // X    BS
 
 
 /**
+ * \brief Check if the content of line fits in the input line
+ * \details If not, it would be cut when leaving the edition. So go back to normal mode.
+ * \returns: 1 if it fits; 0 otherwise
+ */
+static int line_can_be_edited() {
+    // the command that is sent to the interpreter also has the name of the cell
+    if (mbstowcs(NULL, line, 0) + 64 < BUFFERSIZE) return 1;
+    chg_mode('.');
+    ui_print_mode();
+    ui_show_celldetails();
+    sc_error("The content of the cell is too long to be edited");
+    return 0;
+}
+
+
+/**
  * \brief start_edit_mode()
- * \returns: 1 on success; 0 on error
+ * \returns: 1 on success; 0 if there is nothing to edit; -1 if the content does not fit in the input line
  */
 int start_edit_mode(struct block * buf, char type) {
     struct roman * roman = session->cur_doc;
@@ -682,6 +699,7 @@ int start_edit_mode(struct block * buf, char type) {
             linelim = 0;
             editexp(sh, sh->currow, sh->curcol);
             linelim = -1;
+            if (! line_can_be_edited()) return -1;
             (void) swprintf(inputline, BUFFERSIZE, L"%s", line);
         }
         insert_edit_submode='=';
@@ -700,6 +718,7 @@ int start_edit_mode(struct block * buf, char type) {
         linelim = 0;
         edits(sh, sh->currow, sh->curcol, 0);
         linelim = -1;
+        if (! line_can_be_edited()) return -1;
         if ((p1)->flags & is_strexpr) swprintf(inputline + wcslen(inputline), BUFFERSIZE - wcslen(inputline), L"\"");
         (void) swprintf(inputline + wcslen(inputline), BUFFERSIZE - wcslen(inputline), L"%s", line);
     }

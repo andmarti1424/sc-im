@@ -81,6 +81,9 @@ void remove_range_refs(struct enode * e, struct sheet * sh, int r1, int c1, int 
 void remove_sheet_refs(struct enode * e, struct sheet * sh);
 void clean_search_by_sheet(struct sheet * sh);
 void label(struct ent * v, char * s, int flushdir);
+void line_reserve(size_t size);
+void line_add_str(const char * s);
+void line_add_char(char c);
 void decodev(struct ent_ptr v);
 char * coltoa(int col);
 void decompile_list(struct enode * p);

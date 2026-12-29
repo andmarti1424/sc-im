@@ -440,7 +440,7 @@ extern int gmyrow, gmycol;    // globals used for @myrow, @mycol cmds
 extern int rowsinrange;       // Number of rows in target range of a goto
 extern int colsinrange;       // Number of cols in target range of a goto
 extern char * colformat[10];
-extern char line[FBUFLEN];
+extern char * line;  /* at least FBUFLEN bytes. line_reserve() has to be called before writing more than that */
 extern int linelim;
 extern int changed;
 extern int dbidx;

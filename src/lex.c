@@ -116,6 +116,20 @@ int yylex() {
     static char *tokenst = NULL;
     static int tokenl;
 
+    // the command that was just run used line for other thing. there is nothing else to read
+    if (linelim < 0) {
+        isfunc = isgoto = 0;
+        tokenst = NULL;
+        return -1;
+    }
+
+    // new line: forget what was left if the previous one had an error
+    if (linelim == 0) {
+        isfunc = dateflag = 0;
+        isgoto = colstate = 0;
+        tokenst = NULL;
+    }
+
     while (isspace(*p)) p++;
     if (*p == '\0') {
         isfunc = isgoto = 0;

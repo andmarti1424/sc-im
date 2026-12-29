@@ -1385,7 +1385,9 @@ void send_to_interp(wchar_t * oper) {
             oper[pos] = L'\0';
         sc_debug("Interp GOT: %ls", oper);
     }
-    wcstombs(line, oper, BUFFERSIZE);
+    size_t size = wcslen(oper) * MB_CUR_MAX + 1;
+    line_reserve(size);
+    wcstombs(line, oper, size);
 
     linelim = 0;
     yyparse();
@@ -2050,7 +2052,8 @@ void auto_fit(struct sheet * sh, int ci, int cf, int min) {
                 if (p->label) {
                     memset( &state, '\0', sizeof state );
                     mbsptr = p->label;
-                    result = mbsrtowcs(widestring, &mbsptr, BUFFERSIZE, &state);
+                    result = mbsrtowcs(widestring, &mbsptr, BUFFERSIZE - 1, &state);
+                    widestring[BUFFERSIZE - 1] = L'\0'; // a longer text is cut
                     if ( result != (size_t)-1 )
                         sum += wcswidth(widestring, wcslen(widestring));
                 }

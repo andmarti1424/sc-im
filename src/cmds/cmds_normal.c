@@ -527,7 +527,7 @@ void do_normalmode(struct block * buf) {
             if (locked_cell(sh, sh->currow, sh->curcol)) return;
             inputline_pos = 0;
             real_inputline_pos = 0;
-            if (start_edit_mode(buf, 'v')) ui_show_header();
+            if (start_edit_mode(buf, 'v') == 1) ui_show_header();
             break;
 
         // edit cell (s)
@@ -535,8 +535,9 @@ void do_normalmode(struct block * buf) {
             if (locked_cell(sh, sh->currow, sh->curcol)) return;
             inputline_pos = 0;
             real_inputline_pos = 0;
-            if (start_edit_mode(buf, 's')) ui_show_header();
-            else {
+            int edit_res = start_edit_mode(buf, 's');
+            if (edit_res == 1) ui_show_header();
+            else if (edit_res == 0) {
                 sc_info("No string value to edit");
                 chg_mode('.');
                 ui_print_mode();

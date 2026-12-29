@@ -468,6 +468,29 @@ int count_word_occurrences(char * s, char * word, int overlap) {
 }
 
 /**
+ * \brief Copy a string, and cut it if it does not fit
+ * \details UTF-8 characters are not split
+ *
+ * \param[out] dst
+ * \param[in] src
+ * \param[in] size of dst
+ *
+ * \return none
+ */
+
+void str_copy_cut(char * dst, const char * src, size_t size) {
+    size_t len = strlen(src);
+    if (len >= size) {
+        len = size - 1;
+        while (len > 0 && (src[len] & 0xC0) == 0x80) len--;
+    }
+    memcpy(dst, src, len);
+    dst[len] = '\0';
+    return;
+}
+
+
+/**
  * \brief Search substr word inside string and replace all its occurrences with replacement
  *
  * \param[in] string

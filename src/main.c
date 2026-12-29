@@ -78,6 +78,7 @@
 #include "vmtbl.h"   // for growtbl
 #include "actions/filter.h"
 #include "graph.h"
+#include "interp.h"
 #include "sheet.h"
 
 #ifdef UNDO
@@ -113,7 +114,7 @@ int colsinrange = DEFWIDTH;
 FILE * fdoutput;  /* Output file descriptor (stdout or file) */
 
 // used by interp
-char line[FBUFLEN];
+char * line = NULL; // see line_reserve()
 int linelim = -1;
 double eval_result;
 char * seval_result;
@@ -172,6 +173,8 @@ int main (int argc, char ** argv) {
         fprintf(stderr, "Error setting stderr buffer\n");
         return -1;
     }
+
+    line_reserve(FBUFLEN);
 
     // set up signals so we can catch them
     signals();
@@ -549,6 +552,9 @@ int exit_app(int status) {
 
     // delete user config dictionaries
     destroy_dictionary(user_conf_d);
+
+    free(line);
+    line = NULL;
 
     return status;
 }

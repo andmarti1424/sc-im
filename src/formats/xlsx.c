@@ -701,45 +701,22 @@ int export_xlsx(char * filename) {
                         editexp(sh, (*pp)->row, (*pp)->col);
                         linelim = -1;
 
-                        char * strf;
-                        char formula[BUFFERSIZE];
-                        strcpy(formula, line);
-
-                        strf = str_replace(formula, "@count","count");
-                        strcpy(formula, strf);
-                        free(strf);
-
-                        strf = str_replace(formula, "@sum","sum");
-                        strcpy(formula, strf);
-                        free(strf);
-
-                        strf = str_replace(formula, "@prod","product");
-                        strcpy(formula, strf);
-                        free(strf);
-
-                        strf = str_replace(formula, "@avg","average");
-                        strcpy(formula, strf);
-                        free(strf);
-
-                        strf = str_replace(formula, "@min","min");
-                        strcpy(formula, strf);
-                        free(strf);
-
-                        strf = str_replace(formula, "@max","max");
-                        strcpy(formula, strf);
-                        free(strf);
-
-                        strf = str_replace(formula, "@abs","abs");
-                        strcpy(formula, strf);
-                        free(strf);
-
-                        strf = str_replace(formula, "@stddev","stdev");
-                        strcpy(formula, strf);
-                        free(strf);
-
-                        add_char(formula, '=', 0);
+                        // names of functions that are different in xlsx
+                        static const char * names[][2] = {
+                            {"@count", "count"}, {"@sum", "sum"}, {"@prod", "product"}, {"@avg", "average"},
+                            {"@min", "min"}, {"@max", "max"}, {"@abs", "abs"}, {"@stddev", "stdev"}
+                        };
+                        char * strf, * formula = malloc(strlen(line) + 2);
+                        sprintf(formula, "=%s", line);
+                        size_t i;
+                        for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+                            strf = str_replace(formula, names[i][0], names[i][1]);
+                            free(formula);
+                            formula = strf;
+                        }
                         worksheet_write_formula(worksheet, row-1, col, formula, NULL);
                         worksheet_write_formula_num(worksheet, row-1, col, formula, NULL, (*pp)->v);
+                        free(formula);
 
                         // If a numeric value exists
                     } else if ( (*pp)->flags & is_valid) {

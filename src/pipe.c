@@ -132,7 +132,8 @@ void getfmt(int r0, int c0, int rn, int cn, FILE * fd) {
     for (r = r0; r <= rn; r++) {
         for (c = c0, pp = ATBL(sh, sh->tbl, r, c); c <= cn; pp++, c++) {
             *line = '\0';
-            if (*pp && (*pp)->format) sprintf(line, "%s", (*pp)->format);
+            linelim = 0;
+            if (*pp && (*pp)->format) line_add_str((*pp)->format);
             sc_value("%s", line);
             if (brokenpipe) {
                 linelim = -1;
@@ -162,8 +163,8 @@ void getstring(int r0, int c0, int rn, int cn, FILE * fd) {
     for (r = r0; r <= rn; r++) {
         for (c = c0, pp = ATBL(sh, sh->tbl, r, c); c <= cn; pp++, c++) {
             *line = '\0';
-            if (*pp && (*pp)->label)
-                sprintf(line, "%s", (*pp)->label);
+            linelim = 0;
+            if (*pp && (*pp)->label) line_add_str((*pp)->label);
             sc_value("%s", line);
             if (brokenpipe) {
                 linelim = -1;

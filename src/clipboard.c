@@ -251,7 +251,8 @@ int save_plain(FILE * fout, int r0, int c0, int rn, int cn) {
                         // Calculate the display width of p->label.
                         memset(&state, '\0', sizeof state);
                         label = p->label;
-                        res = mbsrtowcs(out, &label, FBUFLEN, &state);
+                        res = mbsrtowcs(out, &label, FBUFLEN - 1, &state);
+                        out[FBUFLEN - 1] = L'\0'; // a longer text is cut
                         if (res != (size_t)-1)
                             test_width = wcswidth(out, wcslen(out));
                         else {
@@ -262,6 +263,9 @@ int save_plain(FILE * fout, int r0, int c0, int rn, int cn) {
                     else {
                         test_width = 0;
                     }
+
+                    // the columns are written to out
+                    if (test_width > FBUFLEN - 2) test_width = FBUFLEN - 2;
 
                     if (test_width >= out_widths[col-c0]) {
                         out_widths[col-c0] = test_width + 1;
@@ -306,7 +310,7 @@ int save_plain(FILE * fout, int r0, int c0, int rn, int cn) {
 
                 // If a string exists
                 if ((*pp)->label) {
-                    strcpy(text, (*pp)->label);
+                    str_copy_cut(text, (*pp)->label, sizeof(text));
                     align = 1;                                // right alignment
                     if ((*pp)->flags & is_label) {            // center alignment
                         align = 0;

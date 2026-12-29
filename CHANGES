@@ -17,6 +17,12 @@ this could allow future use of registers to copy to and paste from.
 
 *********
 v0.8.6
+12/29/2026:
+            Fix crash and wrong results after emptying a cell with '=' when other cells depend on it (issues 980, 981 and 982).
+            Fix crash when saving formulas longer than 1024 characters. Now formulas and texts of any length can be saved and loaded.
+            Fix buffer overflow with errors in long lines (issue 979), and wrong read after a goto of a text that does not exist (issue 983).
+            Fix out of bounds write when showing long formulas in narrow terminals.
+            Added test37.
 
 12/28/2026:
             Fix pasted formulas that were not updated with '@' when noautocalc is set (issue 915).

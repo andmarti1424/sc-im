@@ -735,10 +735,11 @@ int doslen(char * s) {
     //int i = strlen(s);
     int i = 0;
 
-    wchar_t widestring[BUFFERSIZE] = { L'\0' };
     const char * mbsptr = s;
-    size_t result = mbsrtowcs(widestring, &mbsptr, BUFFERSIZE, NULL);
-    if ( result != (size_t) -1 ) i = wcslen(widestring);
+    mbstate_t state;
+    memset(&state, '\0', sizeof(state));
+    size_t result = mbsrtowcs(NULL, &mbsptr, 0, &state); // just count
+    if ( result != (size_t) -1 ) i = result;
     scxfree(s);
     return i;
 }

@@ -956,10 +956,15 @@ sc_readfile_result readfile(char * fname, int eraseflg) {
 
     if (eraseflg) erasedb(roman->cur_sh, 0); //TODO handle file
 
-    while (! brokenpipe && fgets(line, sizeof(line), f)) {
+    char * file_line = NULL;
+    size_t file_line_size = 0;
+    while (! brokenpipe && getline(&file_line, &file_line_size, f) != -1) {
+        line_reserve(strlen(file_line) + 1);
+        strcpy(line, file_line);
         linelim = 0;
         if (line[0] != '#') (void) yyparse();
     }
+    free(file_line);
     fclose(f);
 
     roman->loading = 0;
@@ -1612,7 +1617,7 @@ int export_markdown(char * fname, int r0, int c0, int rn, int cn) {
 
                     // If a string exists
                     if ((*pp)->v == '\0' && (*pp)->label) {
-                        strcpy(text, (*pp)->label);
+                        str_copy_cut(text, (*pp)->label, sizeof(text));
                         align = 1;                                // right alignment
                         if ((*pp)->flags & is_label) {            // center alignment
                             align = 0;
@@ -1762,7 +1767,7 @@ void export_plain(char * fname, int r0, int c0, int rn, int cn) {
 
                     // If a string exists
                     if ((*pp)->label) {
-                        strcpy(text, (*pp)->label);
+                        str_copy_cut(text, (*pp)->label, sizeof(text));
                         align = 1;                                // right alignment
                         if ((*pp)->flags & is_label) {            // center alignment
                             align = 0;
@@ -2243,7 +2248,7 @@ void openfile_under_cursor(int r, int c) {
     pp = ATBL(roman->cur_sh, roman->cur_sh->tbl, r, c);
     if (*pp && (*pp)->label) {
         char text[FBUFLEN] = "";
-        strcpy(text, (*pp)->label);
+        str_copy_cut(text, (*pp)->label, sizeof(text));
         openfile_nested(text);
     }
 }
