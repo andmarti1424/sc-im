@@ -44,4 +44,6 @@
 
 int format(char *fmt, int lprecision, double val, char *buf, int buflen);
 int engformat(int fmt, int width, int lprecision, double val, char *buf, int buflen);
+struct tm * value_to_tm(double v);
+void format_date(char * buf, size_t size, const char * fmt, double v);
 void free_formats();

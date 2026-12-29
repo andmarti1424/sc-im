@@ -35,3 +35,4 @@ test34: @stindex over other sheet (issue 968), and formulas that depend on empty
 test35: @fmt, @chr, @replace and @sval: results, invalid arguments, and changes in the cells used in any of the arguments. (needs python3)
 test36: pasted formulas are updated when the cells they need change, also with noautocalc (issue 915), and special keys after a command of EDIT mode that waits for a character. (needs python3)
 test37: cells emptied when others depend on them (issues 980, 981, 982), long lines with errors (issue 979), goto of a text that does not exist (issue 983), and formulas and texts of more than 1024 characters. (needs python3)
+test38: functions that work with dates: errors shown when loading a file and cells that depend on them (issue 923), dates out of range, numeric formulas entered as text (issue 868), and export of cells with text and date (issue 875). (needs python3)

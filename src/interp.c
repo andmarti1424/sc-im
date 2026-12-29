@@ -105,7 +105,7 @@ void   three_arg     (char * s, struct enode * e);
 void   two_arg       (char * s, struct enode * e);
 void   two_arg_index (char * s, struct enode * e);
 
-int exprerr;              /* Set by eval() and seval() if expression errors */
+int exprerr;              /* Set by eval() and seval() if expression errors. 2 if a text was expected */
 double prescale = 1.0;    /* Prescale for constants in let() */
 int gmyrow = -1, gmycol = -1;       /* globals used to implement @myrow, @mycol cmds */
 int rowoffset = 0, coloffset = 0;    /* row & col offsets for range functions */
@@ -701,7 +701,7 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
 
     case '?':    return (eval(sh, ent, se->e.o.left, rebuild_graph) ? seval(sh, ent, se->e.o.right->e.o.left, rebuild_graph) : seval(sh, ent, se->e.o.right->e.o.right, rebuild_graph));
 
-    case DATE:   return (dodate( (time_t) (eval(sh, ent, se->e.o.left, rebuild_graph)), seval(sh, ent, se->e.o.right, rebuild_graph)));
+    case DATE:   return (dodate(eval(sh, ent, se->e.o.left, rebuild_graph), seval(sh, ent, se->e.o.right, rebuild_graph)));
 
     case FMT:    return (dofmt(seval(sh, ent, se->e.o.left, rebuild_graph), eval(sh, ent, se->e.o.right, rebuild_graph)));
 
@@ -819,7 +819,7 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
     }
     default:
              sc_error("Illegal string expression");
-             exprerr = 1;
+             exprerr = 2;
              return (NULL);
     }
 }
@@ -1361,9 +1361,7 @@ void str_search(struct sheet * sh, char * s, int firstrow, int firstcol, int las
                 else if (p->flags & is_valid) {
                     if (p->format) {
                         if (*(p->format) == ctl('d')) {
-                            time_t i = (time_t) (p->v);
-                            strftime(line, FBUFLEN, (p->format)+1,
-                            localtime(&i));
+                            format_date(line, FBUFLEN, (p->format)+1, p->v);
                         } else
                             format(p->format, sh->precision[c], p->v, line, FBUFLEN);
                     } else
@@ -1703,7 +1701,8 @@ void slet(struct roman * roman, struct sheet * sh, struct ent * v, struct enode 
     if (exprerr) {
         efree(se);
         if (v->expr) EvalJustOneVertex(sh, v, 1); // the previous formula remains
-        sc_error("error in slet - exprerr");
+        if (exprerr == 2) sc_error("The formula is numeric, and not a text. Enter it with '='");
+        else sc_error("Error in the text formula");
     } else if (constant(se)) {
         label(v, p, flushdir);
 

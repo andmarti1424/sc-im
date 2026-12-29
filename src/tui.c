@@ -1296,8 +1296,7 @@ int ui_get_formated_value(struct ent ** p, int col, char * value) {
 
     if (cfmt) {
         if (*cfmt == 'd') {
-            time_t v = (time_t) ((*p)->v);
-            strftime(value, sizeof(char) * FBUFLEN, cfmt + 1, localtime(&v));
+            format_date(value, sizeof(char) * FBUFLEN, cfmt + 1, (*p)->v);
             return 0;
         } else {
             format(cfmt, sh->precision[col], (*p)->v, value, sizeof(char) * FBUFLEN);

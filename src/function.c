@@ -52,6 +52,7 @@
 #include "macros.h"
 #include "cmds/cmds.h"
 #include "function.h"
+#include "format.h"
 #include "tui.h"
 #include "interp.h"
 #include "xmalloc.h" // for scxfree
@@ -575,6 +576,18 @@ double domin(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct e
 int mdays[12]={ 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
 
 /**
+ * \brief Check if the errors of the date functions have to be shown
+ * \details While a file is being loaded, the formulas are evaluated just to have their
+ * dependencies, and the cells they need might not have a value yet. All of them are
+ * evaluated again once it is loaded.
+ * \return 1 if so
+ */
+static int show_date_errors() {
+    return ! session->cur_doc->loading;
+}
+
+
+/**
  * \brief dodts()
  * \param[in] e1
  * \param[in] e2
@@ -604,10 +617,12 @@ double dodts(int e1, int e2, int e3) {
     t.tm_isdst = -1;
 
     if (mo < 0 || mo > 11 || day < 1 || day > mdays[mo] || (secs = mktime(&t)) == -1) {
-        if(day==0)
-            sc_info("@dts: day = 0, possible error");
-        else
-            sc_error("@dts: invalid argument or date out of range");
+        if (show_date_errors()) {
+            if (day == 0)
+                sc_info("@dts: day = 0, possible error");
+            else
+                sc_error("@dts: invalid argument or date out of range");
+        }
         cellerror = CELLERROR;
         return (0.0);
     }
@@ -625,7 +640,7 @@ double dodts(int e1, int e2, int e3) {
  */
 double dotts(int hr, int min, int sec) {
     if (hr < 0 || hr > 23 || min < 0 || min > 59 || sec < 0 || sec > 59) {
-        sc_error ("@tts: Invalid argument");
+        if (show_date_errors()) sc_error ("@tts: Invalid argument");
         cellerror = CELLERROR;
         return ((double) 0);
     }
@@ -660,22 +675,27 @@ double docol(struct enode * ep) {
  * \return double
  */
 double dotime(int which, double when) {
-    static time_t t_cache;
+    static double t_cache;
     static struct tm tm_cache;
+    static int cached = 0;
     struct tm *tp;
-    time_t tloc;
 
     if (which == NOW)
         return (double) time(NULL);
 
-    tloc = (time_t)when;
-
-    if (tloc != t_cache) {
-        tp = localtime(&tloc);
+    if (! cached || when != t_cache) {
+        tp = value_to_tm(when);
+        if (tp == NULL) {
+            if (show_date_errors()) sc_error("@%s: date out of range", which == HOUR ? "hour" : which == MINUTE ? "minute" :
+                which == SECOND ? "second" : which == MONTH ? "month" : which == DAY ? "day" : "year");
+            cellerror = CELLERROR;
+            return ((double) 0);
+        }
         tm_cache = *tp;
         tm_cache.tm_mon += 1;
         tm_cache.tm_year += 1900;
-        t_cache = tloc;
+        t_cache = when;
+        cached = 1;
     }
 
     switch (which) {
@@ -873,13 +893,18 @@ char * docat(char * s1, char * s2) {
  * \param[in] fmstr
  * \return char *
  */
-char * dodate(time_t tloc, char * fmtstr) {
+char * dodate(double tloc, char * fmtstr) {
     char buff[FBUFLEN];
     char * p;
 
-    if (! fmtstr)
-        fmtstr = "%a %b %d %H:%M:%S %Y";
-    strftime(buff, FBUFLEN, fmtstr, localtime(&tloc));
+    if (value_to_tm(tloc) == NULL) {
+        if (show_date_errors()) sc_error("@date: date out of range");
+        cellerror = CELLERROR;
+        if (fmtstr) scxfree(fmtstr);
+        return ((char *) 0);
+    }
+    format_date(buff, FBUFLEN, fmtstr ? fmtstr : "%a %b %d %H:%M:%S %Y", tloc);
+    if (fmtstr) scxfree(fmtstr);
     p = scxmalloc( (size_t) (strlen(buff) + 1));
     (void) strcpy(p, buff);
     return (p);

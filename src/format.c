@@ -550,6 +550,36 @@ static void reverse(register char *buf) {
 #endif
 
 /**
+ * \brief Convert the value of a cell to a date, in local time
+ * \param[in] v seconds since the epoch
+ * \return NULL if it is out of range
+ */
+struct tm * value_to_tm(double v) {
+    // more than this cannot be stored in time_t, or its year cannot be stored in an int
+    if (! (fabs(v) < 6e16)) return NULL;
+    time_t t = (time_t) v;
+    return localtime(&t);
+}
+
+
+/**
+ * \brief Write the value of a cell as a date
+ * \details If it is out of range, the number is written
+ * \param[out] buf
+ * \param[in] size of buf
+ * \param[in] fmt as in strftime
+ * \param[in] v seconds since the epoch
+ * \return none
+ */
+void format_date(char * buf, size_t size, const char * fmt, double v) {
+    struct tm * tm = value_to_tm(v);
+    if (tm == NULL) snprintf(buf, size, "%.15g", v);
+    else if (! strftime(buf, size, fmt, tm)) buf[0] = '\0';
+    return;
+}
+
+
+/**
  * \brief engformat()
  *
  * \param[in] fmt
@@ -609,29 +639,25 @@ int engformat(int fmt, int width, int lprecision, double val, char *buf, int buf
     }
     if (fmt == REFMTDATE) {
         int i;
-        time_t secs;
 
         if (buflen < 9) {
             for (i = 0; i < width; i++) buf[i] = '*';
             buf[i] = '\0';
         } else {
-            secs = (time_t)val;
-            strftime(buf, buflen, "%e %b %y", localtime(&secs));
-            for (i = 9; i < width; i++) buf[i] = ' ';
+            format_date(buf, buflen, "%e %b %y", val);
+            for (i = strlen(buf); i < width; i++) buf[i] = ' ';
             buf[i] = '\0';
         }
     }
     if (fmt == REFMTLDATE) {
         int i;
-        time_t secs;
 
         if (buflen < 11) {
             for (i = 0; i < width; i++) buf[i] = '*';
             buf[i] = '\0';
         } else {
-            secs = (time_t)val;
-            strftime(buf, buflen, "%e %b %Y", localtime(&secs));
-            for (i = 11; i < width; i++) buf[i] = ' ';
+            format_date(buf, buflen, "%e %b %Y", val);
+            for (i = strlen(buf); i < width; i++) buf[i] = ' ';
             buf[i] = '\0';
         }
     }

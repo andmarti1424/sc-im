@@ -66,7 +66,7 @@ double dolmax(struct sheet * sh, struct ent * e, struct enode * ep);
 double dolmin(struct sheet * sh, struct ent * e, struct enode * ep);
 char * docat(char * s1, char * s2);
 #include <time.h>
-char * dodate(time_t tloc, char * fmtstr);
+char * dodate(double tloc, char * fmtstr);
 char * dofmt(char * fmtstr, double v);
 /* if set, @ext does not run its command, and the last result is used. It has to be set just to
  * evaluate what is going to be evaluated again: those commands can be slow, or change something */

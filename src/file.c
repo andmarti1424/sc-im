@@ -1778,6 +1778,9 @@ void export_plain(char * fname, int r0, int c0, int rn, int cn) {
                         }
                     }
 
+                    // as in the screen, the text is not shown together with a date
+                    if ((*pp)->flags & is_valid && (*pp)->format && (*pp)->format[0] == 'd') text[0] = '\0';
+
                     pad_and_align (text, num, roman->cur_sh->fwidth[col], align, 0, out, roman->cur_sh->row_format[row]);
 
                     wchar_t new[wcslen(out)+1];
@@ -1865,8 +1868,7 @@ void export_latex(char * fname, int r0, int c0, int rn, int cn, int verbose) {
                     } else if ((*pp)->format) {
                         char field[FBUFLEN];
                         if (*((*pp)->format) == ctl('d')) {
-                            time_t v = (time_t) ((*pp)->v);
-                            strftime(field, sizeof(field), ((*pp)->format)+1, localtime(&v));
+                            format_date(field, sizeof(field), ((*pp)->format)+1, (*pp)->v);
                         } else
                             format((*pp)->format, roman->cur_sh->precision[col], (*pp)->v, field, sizeof(field));
                         unspecial(f, field, coldelim);
@@ -1970,8 +1972,7 @@ int export_delim(char * fname, char coldelim, int r0, int c0, int rn, int cn, in
                         (void) fprintf (f, "%*s", sh->fwidth[col], ((*pp)->cellerror == CELLERROR ? "ERROR" : (*pp)->cellerror == CELLREF ? "REF" : "INVALID"));
                     } else if ((*pp)->format) {
                         if (*((*pp)->format) == 'd') {  // Date format
-                            time_t v = (time_t) ((*pp)->v);
-                            strftime(field, sizeof(field), ((*pp)->format)+1, localtime(&v));
+                            format_date(field, sizeof(field), ((*pp)->format)+1, (*pp)->v);
                         } else {                        // Numeric format
                             format((*pp)->format, sh->precision[col], (*pp)->v, field, sizeof(field));
                         }

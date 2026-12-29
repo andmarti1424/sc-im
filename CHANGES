@@ -18,6 +18,11 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.6
 12/29/2026:
+            Fix errors of @dts and @tts shown when loading a file, before the cells they need had a value (issue 923).
+            Fix crash with dates out of range, @year(0) and @month(0), and memory leak in @date. Clearer message when a numeric formula is entered as text (issue 868).
+            Fix export to txt of cells with text and date: just the date is exported (issue 875).
+            Added test38.
+
             Fix crash and wrong results after emptying a cell with '=' when other cells depend on it (issues 980, 981 and 982).
             Fix crash when saving formulas longer than 1024 characters. Now formulas and texts of any length can be saved and loaded.
             Fix buffer overflow with errors in long lines (issue 979), and wrong read after a goto of a text that does not exist (issue 983).
