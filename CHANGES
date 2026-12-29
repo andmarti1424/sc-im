@@ -18,6 +18,11 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.6
 12/29/2026:
+            Fix sc.a2colrow in Lua scripts: it returned wrong values with uppercase letters (issue 970), and crashed with long or nil arguments.
+            sc.a2colrow ends the script with an error if the argument is not a cell.
+            sc.a2colrow, sc.currow, sc.curcol, sc.maxcols and sc.maxrows return integers.
+            Added test43. Tests are run with Lua on GitHub.
+
             Fix build with libxlsxwriter when libxml2 or libzip are not installed (issue 946).
             Fix commands ignored if they were received with a pipe after the file was loaded. Now they are read until the pipe is closed.
             Added test42.

@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - run: sudo apt update && sudo apt install -y valgrind bison util-linux libxml2-dev libzip-dev libxlsxwriter-dev
+      - run: sudo apt update && sudo apt install -y valgrind bison util-linux libxml2-dev libzip-dev libxlsxwriter-dev liblua5.4-dev
 
       # built as many distributions do, so buffer overflows are detected (issue 996)
       - run: make -C src

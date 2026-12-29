@@ -40,3 +40,4 @@ test39: marks: the ones that are not valid (issue 1020), and marks of ranges. (n
 test40: keys pressed while a file is being loaded, and errors of the formulas shown when loading (issue 998). (needs python3)
 test41: search of cells in the dependency graph: big files (issue 998), and cells updated after adding, removing and moving others. (needs python3)
 test42: commands that are received late with a pipe, and build with libxlsxwriter but without libxml2 or libzip (issue 946). (needs python3)
+test43: functions of Lua scripts that work with the position of the cells: sc.a2colrow (issue 970), sc.currow, etc.

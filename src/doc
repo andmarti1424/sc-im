@@ -2124,6 +2124,8 @@ Commands for handling cell content:
         sc.a2colrow(str)        - convert ascii cell representation to numeric
                                   column/row returns column, row example:
                                   c,r=sc.a2colrow("c5")
+                                  the script ends with an error if str is not
+                                  a cell
         sc.colrow2a(c,r)        - returns ascii representation of numeric
                                   column/row
         sc.maxcols()            - return current maximum columns

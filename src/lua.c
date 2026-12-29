@@ -65,6 +65,7 @@
 #include <wchar.h>
 
 #include "sc.h"
+#include "lex.h"
 #include "cmds/cmds.h"
 #include "trigger.h"
 #include "utils/string.h"
@@ -79,7 +80,7 @@ extern FILE * fdoutput;
 #define LC_NUMBER2(n,v)                     \
     static int l_ ## n(lua_State *L)        \
     {                                       \
-        lua_pushnumber(L, v);               \
+        lua_pushinteger(L, v);              \
         return 1;                           \
     }
 
@@ -250,28 +251,26 @@ static int l_colrow2a(lua_State *L) {
 }
 
 /**
- * \brief TODO Document l_colrow()
+ * \brief Convert the name of a cell to its position
+ * \details The script ends with an error if the name is not valid. If not, it could write in other cell
  *
  * \param[in] L
  *
- * \return none
+ * \return number of results: column and row
  */
 
 static int l_colrow(lua_State *L) {
-    char buf[16];
-    char *val;
-    int c, r;
-    int ret, len;
-    val = (char *) lua_tostring(L,1);
-    sc_debug(".%s.", val);
-    ret = sscanf(val,"%[a-za-Z]%d",buf,&r);
-    sc_debug("scanf ret %d",ret);
-    len=strlen(buf);
-    c = (toupper((int)buf[0])) - 'A';
-    if (len == 2)               /* has second char */
-        c = ((c + 1) * 26) + ((toupper((int)buf[1])) - 'A');
-    lua_pushnumber(L,c);
-    lua_pushnumber(L,r);
+    char col[3];
+    int r, n = 0;
+    const char * val = lua_tostring(L, 1);
+
+    // one or two letters, a row, and nothing else
+    if (val == NULL || sscanf(val, "%2[a-zA-Z]%9d%n", col, &r, &n) != 2 || val[n] != '\0' ||
+        ! isdigit((unsigned char) val[strlen(col)]) || r >= MAXROWS)
+        return luaL_error(L, "a2colrow: %s is not a cell", val == NULL ? "nil" : val);
+
+    lua_pushinteger(L, atocol(col, strlen(col)));
+    lua_pushinteger(L, r);
     return 2;
 }
 
@@ -398,6 +397,7 @@ char * doLUA(struct sheet * sh, struct ent * ent, struct enode * se, int dg_stor
     col = ent->col;
 
     sprintf(buffer, "lua/%s", cmd);
+    if (cmd != NULL) free(cmd);
     if (plugin_exists(buffer, strlen(buffer), buffer1)) {
         if (luaL_loadfile(L, buffer1)) {              /* Load but don't run the Lua script */
             ui_bail(L, "luaL_loadfile() failed");   /* Error out if file can't be read */
@@ -423,7 +423,6 @@ char * doLUA(struct sheet * sh, struct ent * ent, struct enode * se, int dg_stor
        /* Tell what function to run */
        //    lua_getglobal(L, "tellme");
     }
-    if (cmd != NULL) free(cmd);
 
     return_type = lua_type(L, -1);
     roman->loading=reallyloading;
