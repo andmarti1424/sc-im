@@ -47,6 +47,7 @@
 #include <stdlib.h>
 #include "marks.h"
 #include "macros.h"
+#include "tui.h"
 
 #define NUM_MARKS 128
 
@@ -75,24 +76,55 @@ void free_marks_array() {
 
 
 /**
+ * \brief Check if a character can be used as a mark, and show an error if not
+ * \details The parameter is an int since it can be any wide character, or a special key.
+ * \param[in] int c
+ * \return 1 if it is valid. 0 otherwise
+ */
+static int is_valid_mark(int c) {
+    // printable ASCII characters
+    if (c >= ' ' && c < NUM_MARKS - 1) return 1;
+    sc_error("Invalid mark");
+    return 0;
+}
+
+
+/**
+ * \brief Check if a mark refers to a range
+ * \param[in] struct srange * r
+ * \return 1 if so. 0 otherwise
+ */
+int is_range_marked(struct srange * r) {
+    int i;
+    if (marks == NULL) return 0;
+    for (i = 0; i < NUM_MARKS; i++)
+        if (marks[i].rng == r) return 1;
+    return 0;
+}
+
+
+/**
  * \brief get_mark()
  * \details get a mark based on the corresponding char.
- * \param[in] char c
- * \return struct mark *
+ * \param[in] int c
+ * \return struct mark *. NULL if c can not be a mark. An error is shown.
  */
-struct mark * get_mark(char c) {
+struct mark * get_mark(int c) {
+    if (! is_valid_mark(c)) return NULL;
     return (marks + c);
 }
 
 
 /**
  * \brief save a range over a mark
- * \param[in] char c
+ * \param[in] int c
  * \param[in] struct sheet * sh
  * \param[in] struct srange * s
  * \return none
  */
-void set_range_mark(char c, struct sheet * sh, struct srange * s) {
+void set_range_mark(int c, struct sheet * sh, struct srange * s) {
+    if (s == NULL || ! is_valid_mark(c)) return;
+
     // Delete marked ranges when recording a new one with same char
     del_ranges_by_mark(c);
 
@@ -106,13 +138,15 @@ void set_range_mark(char c, struct sheet * sh, struct srange * s) {
 
 /**
  * \brief set_cell_mark()
- * \param[in] char c
+ * \param[in] int c
  * \param[in] struct sheet * sh
  * \param[in] int row
  * \param[in] int col
  * \return none
  */
-void set_cell_mark(char c, struct sheet * sh, int row, int col) {
+void set_cell_mark(int c, struct sheet * sh, int row, int col) {
+    if (! is_valid_mark(c)) return;
+
     // Delete marked ranges when recording a new one with same char
     del_ranges_by_mark(c);
 

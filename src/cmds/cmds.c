@@ -1746,13 +1746,15 @@ struct ent * go_end(struct sheet * sh) {
  * \details
  * if ticks a cell, malloc's and returns an ent_ptr with struct ent * in ->vp.
  * if ticks a range, malloc's and returns struct ent * to top left cell in ->vp.
+ * if the mark is not valid, returns NULL.
  * \return ent_ptr (should be free later on).
  */
-struct ent_ptr * tick(char ch) {
+struct ent_ptr * tick(int ch) {
     struct roman * roman = session->cur_doc;
     struct sheet * sh = roman->cur_sh;
     int r, c;
     struct mark * m = get_mark(ch);
+    if (m == NULL) return NULL;
     if (m->sheet != NULL) sh = m->sheet;
     struct ent_ptr * ep_result = calloc(1, sizeof(struct ent_ptr));
 

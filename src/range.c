@@ -70,7 +70,7 @@ extern struct session * session;
 * \return none
 */
 
-srange * create_range(char c, char d, struct ent * tl, struct ent * br) {
+srange * create_range(int c, int d, struct ent * tl, struct ent * br) {
     struct roman * roman = session->cur_doc;
     struct sheet * sh = roman->cur_sh;
     int tlrow, tlcol, brrow, brcol;
@@ -85,6 +85,11 @@ srange * create_range(char c, char d, struct ent * tl, struct ent * br) {
         // Save values upon new range
         mark * mc = get_mark(c);
         mark * md = get_mark(d);
+        if (mc == NULL || md == NULL) return NULL;
+        if (mc->row == -1 || md->row == -1) {
+            sc_error("That is a mark of a range");
+            return NULL;
+        }
         tlrow = mc->row < md->row ? mc->row : md->row;
         tlcol = mc->col < md->col ? mc->col : md->col;
         brrow = md->row > mc->row ? md->row : mc->row;
@@ -221,6 +226,23 @@ void free_ranges () {
 }
 
 /**
+* \brief Keep in the list a range that other mark refers to
+* \details It does not depend anymore on the marks that were used to create it
+*
+* \param[in] r range, already removed from the list
+*
+* \return none
+*/
+
+static void keep_range(srange * r) {
+    r->marks[0] = r->marks[1] = '\0';
+    r->selected = 0;
+    r->pnext = ranges;
+    ranges = r;
+    return;
+}
+
+/**
 * \brief Remove ranges by mark C, and free corresponding memory
 * 
 * \param[in] c
@@ -238,7 +260,8 @@ void del_ranges_by_mark (char c) {
     // If target node is the first one
     if ( ( r->marks[0] == c || r->marks[1] == c ) ) {
         ranges = r->pnext;
-        free(r);
+        if (is_range_marked(r)) keep_range(r);
+        else free(r);
         return;
     }
 
@@ -249,7 +272,8 @@ void del_ranges_by_mark (char c) {
         if ( (r->marks[0] == c || r->marks[1] == c)
         ) {
             ant->pnext = r->pnext;
-            free(r);
+            if (is_range_marked(r)) keep_range(r);
+            else free(r);
             r = ant->pnext;
             continue;
         }
@@ -281,6 +305,24 @@ srange * get_range_by_marks (char c, char d) {
     }
 
     return NULL;
+}
+
+/**
+* \brief Create the range of a mark that is read from a file
+* \details The rows and columns can be hidden. It is not selected, and the cursor is not moved
+*
+* \param[in] tl
+* \param[in] br
+*
+* \return range, already added to the list
+*/
+
+srange * create_range_for_mark(struct ent * tl, struct ent * br) {
+    srange * r = create_custom_range(tl->row, tl->col, br->row, br->col);
+    r->orig_row = tl->row;
+    r->orig_col = tl->col;
+    keep_range(r);
+    return r;
 }
 
 /**

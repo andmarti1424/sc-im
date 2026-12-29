@@ -327,7 +327,9 @@ void do_visualmode(struct block * buf) {
     // '
     } else if (buf->value == L'\'') {
         // if we receive a mark of a range, just return.
-        if (get_mark(buf->pnext->value)->row == -1) {
+        struct mark * m = get_mark(buf->pnext->value);
+        if (m == NULL) return;
+        if (m->row == -1) {
             sc_error("That is a mark of a range. Returning.");
             return;
         }
@@ -409,6 +411,7 @@ void do_visualmode(struct block * buf) {
 
     // mark a range
     } else if (buf->value == L'm' && get_bufsize(buf) == 2) {
+        if (get_mark(buf->pnext->value) == NULL) return;
         del_ranges_by_mark(buf->pnext->value);
         srange * rn = create_range('\0', '\0', lookat(sh, r->tlrow, r->tlcol), lookat(sh, r->brrow, r->brcol));
         set_range_mark(buf->pnext->value, sh, rn);

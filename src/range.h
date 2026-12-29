@@ -61,7 +61,7 @@ typedef struct srange srange;
 
 extern srange * ranges;
 
-srange * create_range(char c, char d, struct ent * tl, struct ent * br);
+srange * create_range(int c, int d, struct ent * tl, struct ent * br);
 int find_range(char * name, int len, struct ent * lmatch, struct ent * rmatch, struct range ** rng);
 
 void unselect_ranges();
@@ -72,6 +72,7 @@ srange * get_range_by_marks (char c, char d);
 int is_range_selected();
 srange * get_selected_range();
 
+srange * create_range_for_mark(struct ent * tl, struct ent * br);
 srange * create_custom_range(int tlrow, int tlcol, int brrow, int brcol);
 void free_custom_range(srange * sr);
 void clean_range();

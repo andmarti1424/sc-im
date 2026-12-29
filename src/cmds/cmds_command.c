@@ -305,12 +305,14 @@ void do_commandmode(struct block * sb) {
     } else if (sb->value == ctl('r') && get_bufsize(sb) == 2 &&        // C-r      // FIXME ???
         (sb->pnext->value - (L'a' - 1) < 1 || sb->pnext->value > 26)) {
         wchar_t cline [BUFFERSIZE];
-        int i, r = get_mark(sb->pnext->value)->row;
+        struct mark * m = get_mark(sb->pnext->value);
+        if (m == NULL) return;
+        int i, r = m->row;
         if (r != -1) {
-            swprintf(cline, BUFFERSIZE, L"%s%d", coltoa(get_mark(sb->pnext->value)->col), r);
+            swprintf(cline, BUFFERSIZE, L"%s%d", coltoa(m->col), r);
         } else {
-            swprintf(cline, BUFFERSIZE, L"%s%d:", coltoa(get_mark(sb->pnext->value)->rng->tlcol), get_mark(sb->pnext->value)->rng->tlrow);
-            swprintf(cline + wcslen(cline), BUFFERSIZE - wcslen(cline), L"%s%d", coltoa(get_mark(sb->pnext->value)->rng->brcol), get_mark(sb->pnext->value)->rng->brrow);
+            swprintf(cline, BUFFERSIZE, L"%s%d:", coltoa(m->rng->tlcol), m->rng->tlrow);
+            swprintf(cline + wcslen(cline), BUFFERSIZE - wcslen(cline), L"%s%d", coltoa(m->rng->brcol), m->rng->brrow);
         }
         for(i = 0; i < wcslen(cline); i++) ins_in_line(cline[i]);
 

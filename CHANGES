@@ -18,6 +18,11 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.6
 12/29/2026:
+            Fix out of bounds read and write with marks that are not valid, both in a file and with the keyboard (issue 1020).
+            Fix crash when saving a file that has a marked range with hidden rows or columns.
+            Fix crash after using the mark of a range with R, or after changing a mark that was used to create a marked range.
+            Added test39.
+
             Fix errors of @dts and @tts shown when loading a file, before the cells they need had a value (issue 923).
             Fix crash with dates out of range, @year(0) and @month(0), and memory leak in @date. Clearer message when a numeric formula is entered as text (issue 868).
             Fix export to txt of cells with text and date: just the date is exported (issue 875).

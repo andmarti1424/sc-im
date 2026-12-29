@@ -187,6 +187,7 @@ void do_normalmode(struct block * buf) {
             if (bs != 2) break;
             unselect_ranges();
             struct ent_ptr * ep = tick(buf->pnext->value);
+            if (ep == NULL) break;
             if (sh->row_hidden[ep->vp->row]) {
                 sc_error("Cell row is hidden");
                 if (ep != NULL) free(ep);
