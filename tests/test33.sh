@@ -95,7 +95,7 @@ test_output "LET A0=$EXT\nRECALC\nGETNUM A0\nLET A1=8\nRECALC\nGETNUM A0" '5\n8'
 test_output "LET A0=$EXT+@ston(@ext(\"echo\",A1+1))\nRECALC\nGETNUM A0" '11'
 test_output 'LEFTSTRING A0=@ext("seq -s, ",A1)\nRECALC\nGETSTRING A0\nLET A1=12\nRECALC\nGETSTRING A0\nLET A1=2\nRECALC\nGETSTRING A0' '1,2,3,4,5\n1,2,3,4,5,6,7,8,9,10,11,12\n1,2'
 test_output 'LEFTSTRING B0="echo"\nLEFTSTRING A0=@ext(B0,A1)\nRECALC\nGETSTRING A0' '5'
-test_output 'LET A0=@ston(@ext("true",A1))\nRECALC\nGETNUM A0' "$(printf 'Warning: external function returned nothing\\n%.0s' 1 2 3)0"
+test_output 'LET A0=@ston(@ext("true",A1))\nRECALC\nGETNUM A0' "$(printf 'Warning: external function returned nothing\\n%.0s' 1 2)0"
 
 ### the formula is copied: undo, redo, paste, and changes in the cells it needs
 test_output "LET A0=$EXT\nUNDO\nREDO\nRECALC\nGETNUM A0" '5'
@@ -134,27 +134,28 @@ test_output "${LONG}LEFTSTRING B4=B0#B3#B2\nRECALC\nLET A0=@ston(@ext(B4,A1))\n$
 test_output "${LONG}LEFTSTRING B4=B0#B3\nRECALC\nLET A0=@slen(@ext(B4,A1))\nRECALC\nRECALC\nGETNUM A0" '1022'
 
 ### number of executions, with the keyboard. $1 keys after entering the formula. $2 executions
+# it is run once when entering the formula, and once more each time that all or the cell is evaluated again
 test_count() {
     KEYS=$'gg0=@ston(@ext("echo x >> test33_n; echo",A1))\n'"$1"
     rm -f ${NAME}_n
     assert 'keys "$KEYS"$'"'"':w! test33_out.sc\n:q!\n'"'"' > /dev/null; wc -l < ${NAME}_n | tr -d " "' "$2"
     check_vallog curses
 }
-test_count ''            3
-test_count 'yyjjp'       4
-test_count 'yyjjPc'      4
-test_count 'jjyrp'       4
-test_count 'u'           3
-test_count $'u\x12'      4
-test_count 'ir'          4
-test_count 'jjir'        4
-test_count 'lic'         4
-test_count 'lsj'         4
-test_count 'lsl'         4
-test_count 'jjjiru'      5
-test_count 'lldd'        5
-test_count $'jjj=1\ndr'  5
-test_count $'lll=1\ndc'  5
+test_count ''            1
+test_count 'yyjjp'       2
+test_count 'yyjjPc'      2
+test_count 'jjyrp'       2
+test_count 'u'           1
+test_count $'u\x12'      2
+test_count 'ir'          2
+test_count 'jjir'        2
+test_count 'lic'         2
+test_count 'lsj'         2
+test_count 'lsl'         2
+test_count 'jjjiru'      3
+test_count 'lldd'        2
+test_count $'jjj=1\ndr'  2
+test_count $'lll=1\ndc'  2
 rm -f ${NAME}_n
 
 rm -f ${NAME}_out.sc
