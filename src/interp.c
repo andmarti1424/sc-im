@@ -634,6 +634,8 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
 }
 
 
+static int has_lua = 0; // set by seval() if the formula has a @lua. see slet()
+
 /**
  * \brief seval()
  * \param[in] ent
@@ -760,10 +762,10 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
          int dg_store = eval(sh, ent, se->e.o.right, rebuild_graph);
          if (rebuild_graph && dg_store && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);
 
-         if (rebuild_graph) {
-             ent->label = scxmalloc(sizeof(char)*4);
-             strcpy(ent->label, "LUA");
-         }
+         if (rebuild_graph) has_lua = 1;
+         // it is evaluated just to know what it depends on, or it was already run. the last result is used
+         if (hold_external || (ent != NULL && ent == external_done))
+             return se->e.o.s ? strcpy(scxmalloc(strlen(se->e.o.s) + 1), se->e.o.s) : NULL;
          if (! get_conf_int("exec_lua")) {
              sc_info("Execution of LUA scripts disabled");
              return NULL;
@@ -1926,9 +1928,16 @@ void slet(struct roman * roman, struct sheet * sh, struct ent * v, struct enode 
         v->expr = se;
 
         hold_external++;                         // it was already evaluated above
+        has_lua = 0;
         p = seval(sh, v, se, 1);                 /* ADDED for #652 - here we store the cell dependences in a graph */
         hold_external--;
         if (p) scxfree(p);                    /***/
+
+        // shown until the formula is evaluated. not done in let(), as the text of the cell would be lost
+        if (has_lua) {
+            if (v->label) scxfree(v->label);
+            v->label = strcpy(scxmalloc(sizeof("LUA")), "LUA");
+        }
 
         v->flags |= (is_changed | is_strexpr);
         if (flushdir < 0) v->flags |= is_leftflush;
@@ -2057,7 +2066,7 @@ void efree(struct enode * e) {
         if (e->op == O_SCONST && e->e.s) {
             scxfree(e->e.s);
             e->e.s = NULL;
-        } else if (e->op == EXT && e->e.o.s) {
+        } else if ((e->op == EXT || e->op == LUA) && e->e.o.s) {
             scxfree(e->e.o.s);
             e->e.o.s = NULL;
             if (e->e.o.left) efree(e->e.o.left);

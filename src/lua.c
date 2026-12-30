@@ -73,6 +73,7 @@
 #include "tui.h"
 #include "conf.h"
 #include "file.h"
+#include "xmalloc.h" // for scxfree
 
 extern struct session * session;
 extern FILE * fdoutput;
@@ -375,11 +376,16 @@ void doLuaclose() {
 }
 
 /**
- * \brief TODO Document doLUA()
+ * \brief Run the script of a @lua formula
+ * \details The result is kept in se->e.o.s, as @ext does. It is used when the formula is evaluated again
+ * just to know what it depends on, so the script is run only once. See hold_external in function.h
  *
+ * \param[in] sh
+ * \param[in] ent cell that has the formula
  * \param[in] se
+ * \param[in] dg_store
  *
- * \return none
+ * \return copy of the string returned by the script. NULL if there is not any
  */
 
 char * doLUA(struct sheet * sh, struct ent * ent, struct enode * se, int dg_store) {
@@ -387,7 +393,9 @@ char * doLUA(struct sheet * sh, struct ent * ent, struct enode * se, int dg_stor
     char * cmd;
     struct roman * roman = session->cur_doc;
     int reallyloading=roman->loading;   /* cache the file loading status */
-    int return_type;
+    char * result = NULL;
+    int top = lua_gettop(L);
+    struct enode * expr = ent->expr;
     int row,col;
     char buffer[PATHLEN];
     char buffer1[PATHLEN];
@@ -401,6 +409,7 @@ char * doLUA(struct sheet * sh, struct ent * ent, struct enode * se, int dg_stor
     if (plugin_exists(buffer, strlen(buffer), buffer1)) {
         if (luaL_loadfile(L, buffer1)) {              /* Load but don't run the Lua script */
             ui_bail(L, "luaL_loadfile() failed");   /* Error out if file can't be read */
+            lua_settop(L, top);
             return (NULL);
         }
 
@@ -417,6 +426,7 @@ char * doLUA(struct sheet * sh, struct ent * ent, struct enode * se, int dg_stor
         if (lua_pcall(L, 0, 1, 0)) {                  /* PRIMING RUN. FORGET THIS AND YOU'RE TOAST */
             ui_bail(L, "lua_pcall() failed");       /* Error out if Lua file has an error */
             roman->loading=reallyloading;
+            lua_settop(L, top);
             return (NULL);
         }
 
@@ -424,18 +434,19 @@ char * doLUA(struct sheet * sh, struct ent * ent, struct enode * se, int dg_stor
        //    lua_getglobal(L, "tellme");
     }
 
-    return_type = lua_type(L, -1);
     roman->loading=reallyloading;
-    switch (return_type) {
-        case LUA_TSTRING:
-            ;
-            const char *s = lua_tostring(L, -1);
-            char *ptr = scxmalloc((size_t) (strlen(s) + 1));
-            strcpy(ptr, s);
-            return (ptr);
-        default:
-            return (NULL);
+    if (lua_gettop(L) > top && lua_type(L, -1) == LUA_TSTRING) {
+        const char * s = lua_tostring(L, -1);
+        result = strcpy(scxmalloc((size_t) (strlen(s) + 1)), s);
     }
+    lua_settop(L, top); // if not, a script that does not exist would return the result of the previous one
+
+    // keep the result, unless the script changed the formula of this cell: se might not exist anymore
+    if (ent->expr == expr) {
+        if (se->e.o.s) scxfree(se->e.o.s);
+        se->e.o.s = result ? strcpy(scxmalloc(strlen(result) + 1), result) : NULL;
+    }
+    return result;
 }
 
 /**

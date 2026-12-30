@@ -237,7 +237,7 @@ struct enode {
     struct {        /* other cells use to eval() / seval() */
         struct enode * left, * right;
         char *s;    /* previous value of @ext function in case */
-    } o;            /* external functions are turned off */
+    } o;            /* external functions are turned off. also last result of @lua */
 
     int gram_match; /* some compilers (hp9000ipc) need this */
     double k;       /* constant # */

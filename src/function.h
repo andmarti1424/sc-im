@@ -69,8 +69,8 @@ char * docat(char * s1, char * s2);
 #include <time.h>
 char * dodate(double tloc, char * fmtstr);
 char * dofmt(char * fmtstr, double v);
-/* if set, @ext does not run its command, and the last result is used. It has to be set just to
- * evaluate what is going to be evaluated again: those commands can be slow, or change something */
+/* if set, @ext and @lua do not run their command or script, and the last result is used. It has to be set just to
+ * evaluate what is going to be evaluated again: those can be slow, ask something, or change other cells */
 extern int hold_external;
 /* the same, but just for the formula of a cell: it was evaluated when it was entered */
 extern struct ent * external_done;

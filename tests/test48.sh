@@ -202,7 +202,7 @@ FEATURES=$(../src/sc-im --version 2>&1) # not with a pipe: grep -q closes it bef
 if grep -q '^-DXLUA$' <<< "$FEATURES"; then
     if [ -d lua ]; then MADE=0; else mkdir lua; MADE=1; fi
     echo 'error("bad")' > lua/${NAME}.lua
-    test_output "RIGHTSTRING E9=@lua(\"${NAME}.lua\",1)\nGETNUM C0" "FATAL ERROR: lua_pcall() failed: $PWD/lua/${NAME}.lua:1: bad\nFATAL ERROR: lua_pcall() failed: $PWD/lua/${NAME}.lua:1: bad\n5"
+    test_output "RIGHTSTRING E9=@lua(\"${NAME}.lua\",1)\nGETNUM C0" "FATAL ERROR: lua_pcall() failed: $PWD/lua/${NAME}.lua:1: bad\n5"
     rm -f lua/${NAME}.lua
     if [ $MADE == 1 ]; then rmdir lua; fi
 fi

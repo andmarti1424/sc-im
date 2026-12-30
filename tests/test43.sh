@@ -79,9 +79,9 @@ return s'   'RECALC\nGETSTRING E9'   ":false\n3:false\nN:false\nABC1:false\nN3x:
 # the script ends with an error, and nothing is written. the message is shown twice as the formula is evaluated twice
 test_lua 'c, r = sc.a2colrow("ABC1")
 sc.lsetstr(c, r, "hello")
-return "x"' 'GETNUM A0\nGETSTRING A0' 'a2colrow: ABC1 is not a cell\na2colrow: ABC1 is not a cell\n1'
+return "x"' 'GETNUM A0\nGETSTRING A0' 'a2colrow: ABC1 is not a cell\n1'
 test_lua 'c, r = sc.a2colrow(nil)
-return "x"' 'GETNUM A0'      'a2colrow: nil is not a cell\na2colrow: nil is not a cell\n1'
+return "x"' 'GETNUM A0'      'a2colrow: nil is not a cell\n1'
 
 ### the others are integers too
 test_lua 'return "A" .. sc.currow() .. " " .. sc.curcol() .. " " .. sc.colrow2a(sc.curcol(), sc.currow())' 'RECALC\nGETSTRING E9' 'A5 3 D5'
