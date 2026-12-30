@@ -24,6 +24,9 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/30/2026:
+            Fix terminal codes written to stderr (issue 759)
+            Errors of Lua scripts are shown in the screen even if stderr is redirected
+
             Fix import of csv files with double quotes inside a text (issue 822)
             Fix texts of more than 1000 characters that were cut when importing a csv file (issue 822)
             Fix texts like "-" or "e5" that were taken as numbers when importing a csv file

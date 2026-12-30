@@ -53,3 +53,4 @@ test52: deleted cells: evaluation of what depends on them, undo and redo, and fo
 test53: @nval and @sval with the name of a sheet. (needs python3)
 test54: commands that change what is shown in the screen, with --nocurses.
 test55: import and export of csv: double quotes, long texts, spaces, and texts that look like numbers. (needs python3)
+test56: only stdout is used to draw the screen, and it is drawn again after a plot, a command, an editor or an error of Lua. (needs python3)

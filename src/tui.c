@@ -110,7 +110,6 @@ extern struct session * session;
 WINDOW * main_win;
 WINDOW * input_win;
 WINDOW * input_pad;
-SCREEN * sstderr;
 SCREEN * sstdout;
 
 /* for the "show_cursor" option */
@@ -124,8 +123,7 @@ int curwinrow, curwincol;
  */
 
 void ui_start_screen() {
-    sstderr = newterm(NULL, stderr, stdin);
-    noecho();
+    // just stdout is used. if stderr had its own screen, ncurses would write to it too (issue 759)
     sstdout = newterm(NULL, stdout, stdin);
     set_term(sstdout);
 
@@ -195,10 +193,6 @@ void ui_stop_screen() {
     endwin();
     // ncurses memory leak?
     // delscreen(sstdout);
-    set_term(sstderr);
-    endwin();
-    // ncurses memory leak?
-    // delscreen(sstderr);
     return;
 }
 
@@ -1416,16 +1410,11 @@ void ui_bail(lua_State *L, char * msg) {
     }
     move(0, 0);
     clrtobot();
-    wrefresh(stdscr);
-    set_term(sstderr);
-    move(0, 0);
-    clrtobot();
     status_line_empty = 1;
     clearok(stdscr, TRUE);
     mvprintw(0, 0, "FATAL ERROR: %s: %s\n", msg, error ? error : "");
     refresh();
     getch();
-    set_term(sstdout);
     clearok(stdscr, TRUE);
     ui_show_header();
     refresh();
@@ -1619,7 +1608,6 @@ void ui_start_colors() {
  */
 void ui_pause() {
     def_prog_mode();
-    set_term(sstderr);
     endwin();
     return;
 }
@@ -1631,9 +1619,9 @@ void ui_pause() {
  * \return none
  */
 void ui_resume() {
-    set_term(sstdout);
     reset_prog_mode();
     clearok(stdscr, TRUE);
+    refresh(); // the screen is in use again. if not, sig_winchg() does nothing
     sig_winchg(SIGWINCH);
 
     return;
