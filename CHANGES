@@ -24,6 +24,8 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/30/2026:
+            fix crash of renamesheet with --nocurses
+
             @nval and @sval accept the name of a sheet: @nval("Sheet2","B",0) (issue 967)
 
             Deleting cells with x or dd evaluates just what depends on them, so @lua and @ext of other cells are not run (issue 866)

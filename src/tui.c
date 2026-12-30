@@ -577,6 +577,7 @@ void ui_print_mult_pend() {
  * \return none
  */
 void ui_show_header() {
+    if (get_conf_int("nocurses")) return; // there is no screen. commands like renamesheet get here
     //ui_clr_header(0);
     //ui_clr_header(1); // the clr stuff should be called outside this function
 
