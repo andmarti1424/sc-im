@@ -179,6 +179,11 @@ void handle_input(struct block * buffer) {
             }
             addto_buf(buffer, wd);
 
+            // both timeouts are counted since the last key that was pressed, as in vim. if not, a key that is pressed
+            // when command_timeout expires is lost, and the first key of a mapping might not wait for the others
+            gettimeofday(&start_tv, NULL);
+            gettimeofday(&init_tv, NULL);
+
             // Replace maps in buffer
             // break if nore mapping
             if (replace_maps(buffer) == 1) break;

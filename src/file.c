@@ -1537,6 +1537,44 @@ void do_export(int r0, int c0, int rn, int cn) {
 
 
 /**
+ * \brief Name of the error of a cell, as it is shown in the screen
+ * \return the name. NULL if the cell has no error
+ */
+const char * cell_error_name(struct ent * p) {
+    if (p->cellerror == CELLOK) return NULL;
+    return p->cellerror == CELLERROR ? "ERROR" : p->cellerror == CELLREF ? "REF" : "INVALID";
+}
+
+
+/**
+ * \brief Check if the text of a cell has to be exported
+ * \details As in the screen, the text is not shown together with a date
+ * \return 1 if so. 0 otherwise
+ */
+int cell_has_text(struct ent * p) {
+    if (p->label == NULL || p->label[0] == '\0') return 0;
+    return ! (p->flags & is_valid && p->format && p->format[0] == 'd');
+}
+
+
+/**
+ * \brief Join the text and the number of a cell, for the formats where each cell is just one field
+ * \param[in] p
+ * \param[in] num the number, already formatted. Empty if the cell has just a text
+ * \return a new string, that has to be freed: "text", "number", or "text number"
+ */
+char * join_text_and_number(struct ent * p, const char * num) {
+    const char * text = cell_has_text(p) ? p->label : "";
+    while (*text == ' ') text++;
+    while (*num == ' ') num++;
+    size_t size = strlen(text) + strlen(num) + 2;
+    char * out = scxmalloc(size);
+    snprintf(out, size, "%s%s%s", text, *text && *num ? " " : "", num);
+    return out;
+}
+
+
+/**
  * \brief Export to md file with markdown table
  * \param[in] fname file name
  * \param[in] r0
@@ -1604,7 +1642,9 @@ int export_markdown(char * fname, int r0, int c0, int rn, int cn) {
                     align = 1;
 
                     // If a numeric value exists
-                    if ( (*pp)->flags & is_valid) {
+                    if (cell_error_name(*pp) != NULL) {
+                        strcpy(num, cell_error_name(*pp));
+                    } else if ( (*pp)->flags & is_valid) {
                         res = ui_get_formated_value(pp, col, formated_s);
                         // res = 0, indicates that in num we store a date
                         // res = 1, indicates a format is applied in num
@@ -1616,39 +1656,48 @@ int export_markdown(char * fname, int r0, int c0, int rn, int cn) {
                     }
 
                     // If a string exists
-                    if ((*pp)->v == '\0' && (*pp)->label) {
-                        str_copy_cut(text, (*pp)->label, sizeof(text));
+                    if (cell_error_name(*pp) == NULL && cell_has_text(*pp)) {
+                        char * s = join_text_and_number(*pp, num);
+                        str_copy_cut(text, s, sizeof(text));
+                        scxfree(s);
                         align = 1;                                // right alignment
-                        if ((*pp)->flags & is_label) {            // center alignment
+                        if (num[0] != '\0') {                     // number and text
+                            num[0] = '\0';
+                        } else if ((*pp)->flags & is_label) {     // center alignment
                             align = 0;
                         } else if ((*pp)->flags & is_leftflush) { // left alignment
                             align = -1;
-                        } else if (res == 0) {                    // res must ¿NOT? be zero for label to be printed
-                            text[0] = '\0';
                         }
                     }
 
-                    pad_and_align (text, num, roman->cur_sh->fwidth[col], align, 0, out, roman->cur_sh->row_format[row]);
-
-                    wchar_t new[wcslen(out)+1];
-                    wcscpy(new, out);
-                    int cw = count_width_widestring(new, roman->cur_sh->fwidth[col]);
-
-                    if (wcslen(new) > cw && rowfmt) {
-                        int count_row = 0;
-                        for (count_row = 0; count_row < rowfmt; count_row++) {
-                            cw = count_width_widestring(new, roman->cur_sh->fwidth[col]);
-                            if (cw) del_range_wchars(new, 0, cw-1);
-                            int whites = roman->cur_sh->fwidth[col] - wcslen(new);
-                            while (whites-- > 0) add_wchar(new, L' ', wcslen(new));
-                        }
-                        new[cw] = L'\0';
-                        fprintf (f, "%ls", new);
-                    } else if (! rowfmt && wcslen(new)) {
-                        if (get_conf_int("truncate") || !get_conf_int("overlap")) new[cw] = L'\0';
-                        fprintf (f, "%ls", new);
+                    // a text that does not fit in the column is exported anyway, since columns do not need to be aligned
+                    wchar_t wtext[FBUFLEN] = L"";
+                    if (mbstowcs(wtext, text, FBUFLEN - 1) != (size_t) -1 && roman->cur_sh->row_format[row] == 1 &&
+                        wcswidth(wtext, wcslen(wtext)) > roman->cur_sh->fwidth[col]) {
+                        fprintf (f, "%s", text);
                     } else {
-                        fprintf (f, "%*s", roman->cur_sh->fwidth[col], " ");
+                        pad_and_align (text, num, roman->cur_sh->fwidth[col], align, 0, out, roman->cur_sh->row_format[row]);
+
+                        wchar_t new[wcslen(out)+1];
+                        wcscpy(new, out);
+                        int cw = count_width_widestring(new, roman->cur_sh->fwidth[col]);
+
+                        if (wcslen(new) > cw && rowfmt) {
+                            int count_row = 0;
+                            for (count_row = 0; count_row < rowfmt; count_row++) {
+                                cw = count_width_widestring(new, roman->cur_sh->fwidth[col]);
+                                if (cw) del_range_wchars(new, 0, cw-1);
+                                int whites = roman->cur_sh->fwidth[col] - wcslen(new);
+                                while (whites-- > 0) add_wchar(new, L' ', wcslen(new));
+                            }
+                            new[cw] = L'\0';
+                            fprintf (f, "%ls", new);
+                        } else if (! rowfmt && wcslen(new)) {
+                            if (get_conf_int("truncate") || !get_conf_int("overlap")) new[cw] = L'\0';
+                            fprintf (f, "%ls", new);
+                        } else {
+                            fprintf (f, "%*s", roman->cur_sh->fwidth[col], " ");
+                        }
                     }
                 } else {
                     fprintf (f, "%*s", roman->cur_sh->fwidth[col], " ");
@@ -1754,7 +1803,9 @@ void export_plain(char * fname, int r0, int c0, int rn, int cn) {
                     align = 1;
 
                     // If a numeric value exists
-                    if ( (*pp)->flags & is_valid) {
+                    if (cell_error_name(*pp) != NULL) {
+                        strcpy(num, cell_error_name(*pp));
+                    } else if ( (*pp)->flags & is_valid) {
                         res = ui_get_formated_value(pp, col, formated_s);
                         // res = 0, indicates that in num we store a date
                         // res = 1, indicates a format is applied in num
@@ -1766,7 +1817,7 @@ void export_plain(char * fname, int r0, int c0, int rn, int cn) {
                     }
 
                     // If a string exists
-                    if ((*pp)->label) {
+                    if ((*pp)->label && cell_error_name(*pp) == NULL) {
                         str_copy_cut(text, (*pp)->label, sizeof(text));
                         align = 1;                                // right alignment
                         if ((*pp)->flags & is_label) {            // center alignment
@@ -1861,24 +1912,27 @@ void export_latex(char * fname, int r0, int c0, int rn, int cn, int verbose) {
     for (row=r0; row<=rn; row++) {
         for (pp = ATBL(roman->cur_sh, roman->cur_sh->tbl, row, col=c0); col<=cn; col++, pp++) {
             if (*pp) {
-                char *s;
-                if ((*pp)->flags & is_valid) {
-                    if ((*pp)->cellerror) {
-                        (void) fprintf (f, "%*s", roman->cur_sh->fwidth[col], ((*pp)->cellerror == CELLERROR ? "ERROR" : (*pp)->cellerror == CELLREF ? "REF" : "INVALID"));
-                    } else if ((*pp)->format) {
-                        char field[FBUFLEN];
-                        if (*((*pp)->format) == ctl('d')) {
+                char field[FBUFLEN] = "";
+                const char * error = cell_error_name(*pp);
+                if (error == NULL && (*pp)->flags & is_valid) {
+                    if ((*pp)->format) {
+                        if (*((*pp)->format) == 'd') {
                             format_date(field, sizeof(field), ((*pp)->format)+1, (*pp)->v);
                         } else
                             format((*pp)->format, roman->cur_sh->precision[col], (*pp)->v, field, sizeof(field));
-                        unspecial(f, field, coldelim);
                     } else {
-                        char field[FBUFLEN];
                         (void) engformat(roman->cur_sh->realfmt[col], roman->cur_sh->fwidth[col], roman->cur_sh->precision[col], (*pp) -> v, field, sizeof(field));
-                        unspecial(f, field, coldelim);
                     }
                 }
-                if ((s = (*pp)->label)) unspecial(f, s, coldelim);
+                if (error != NULL) {
+                    (void) fprintf (f, "%*s", roman->cur_sh->fwidth[col], error);
+                } else if (cell_has_text(*pp)) {
+                    char * s = join_text_and_number(*pp, field);
+                    unspecial(f, s, coldelim);
+                    scxfree(s);
+                } else {
+                    unspecial(f, field, coldelim);
+                }
             }
                 if (col < cn) fprintf(f,"%c", coldelim);
         }
@@ -1966,27 +2020,24 @@ int export_delim(char * fname, char coldelim, int r0, int c0, int rn, int cn, in
             if (col > last_valid_col) continue;
             if (*pp) {
                 char field[FBUFLEN] = "";
-                char * s;
-                if ((*pp)->flags & is_valid) {
-                    if ((*pp)->cellerror) {
-                        (void) fprintf (f, "%*s", sh->fwidth[col], ((*pp)->cellerror == CELLERROR ? "ERROR" : (*pp)->cellerror == CELLREF ? "REF" : "INVALID"));
-                    } else if ((*pp)->format) {
+                const char * error = cell_error_name(*pp);
+                if (error == NULL && (*pp)->flags & is_valid) {
+                    if ((*pp)->format) {
                         if (*((*pp)->format) == 'd') {  // Date format
                             format_date(field, sizeof(field), ((*pp)->format)+1, (*pp)->v);
                         } else {                        // Numeric format
                             format((*pp)->format, sh->precision[col], (*pp)->v, field, sizeof(field));
                         }
-                        ltrim(field, ' ');
-                        unspecial(f, field, coldelim);
                     } else { //eng number format
                         (void) engformat(sh->realfmt[col], sh->fwidth[col], sh->precision[col], (*pp)->v, field, sizeof(field));
-                        ltrim(field, ' ');
-                        unspecial(f, field, coldelim);
                     }
                 }
-                if (field[0] == '\0' && (s = (*pp)->label)) {
-                    ltrim(s, ' ');
+                if (error != NULL) {
+                    (void) fprintf (f, "%*s", sh->fwidth[col], error);
+                } else {
+                    char * s = join_text_and_number(*pp, field);
                     unspecial(f, s, coldelim);
+                    scxfree(s);
                 }
             }
             if (col < cn && col < last_valid_col)

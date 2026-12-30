@@ -24,6 +24,14 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/30/2026:
+            Cells with a text and a number are exported with both of them to csv, tab, markdown and tex.
+            Fix cells with a text and a number that were copied to the clipboard as empty.
+            Fix cells with an error that were exported as a number to markdown, txt and the clipboard.
+            Fix texts wider than the column in markdown, and dates in tex.
+            Fix keys lost when command_timeout expires, and mappings not recognized after a while without pressing a key.
+            Added test47.
+            mapping_timeout is counted since the last key that was pressed, as in vim.
+
             Text formulas that could return a number depending on a condition are always rejected.
             Fix FILL over cells with an error or a formula.
             Fix crash in EDIT mode when the line is empty, and with b, B and dF.

@@ -56,6 +56,7 @@
 #include "file.h"
 #include "conf.h"
 #include "utils/string.h"
+#include "xmalloc.h" // for scxfree
 
 extern struct session * session;
 
@@ -216,7 +217,7 @@ int save_plain(FILE * fout, int r0, int c0, int rn, int cn) {
     char formated_s[FBUFLEN] = "";
     int res = -1;
     int align = 1;
-    int emptyfield=-1;
+    int emptyfield;
     int out_widths[cn - c0 + 1];
 
     // Calculates the column widths necessary to output.
@@ -234,7 +235,10 @@ int save_plain(FILE * fout, int r0, int c0, int rn, int cn) {
                 for (row = r0; row <= rn; ++row) {
                     p = *ATBL(roman->cur_sh, roman->cur_sh->tbl, row, col);
                     if (!p || p->flags & is_deleted) continue;
-                    if (p->flags & is_valid) {
+                    if (cell_error_name(p) != NULL) {
+                        test_width = strlen(cell_error_name(p));
+                    }
+                    else if (p->flags & is_valid) {
                         num[0] = '\0';
                         formated_s[0] = '\0';
                         res = ui_get_formated_value(&p, col, formated_s);
@@ -246,6 +250,11 @@ int save_plain(FILE * fout, int r0, int c0, int rn, int cn) {
                             sprintf(num, "%.*f", roman->cur_sh->precision[col], p->v);
                         }
                         test_width = strlen(num);
+                        if (cell_has_text(p)) { // text and number
+                            size_t len = mbstowcs(out, p->label, FBUFLEN - 1);
+                            out[FBUFLEN - 1] = L'\0';
+                            if (len != (size_t) -1) test_width += wcswidth(out, wcslen(out)) + 1;
+                        }
                     }
                     else if (p->label) {
                         // Calculate the display width of p->label.
@@ -283,8 +292,6 @@ int save_plain(FILE * fout, int r0, int c0, int rn, int cn) {
         for (pp = ATBL(roman->cur_sh, roman->cur_sh->tbl, row, col = c0); col <= cn; col++, pp++) {
             // ignore hidden cols
             //if (col_hidden[col]) continue;
-            emptyfield=-1;
-
             if (*pp) {
                 num [0] = '\0';
                 text[0] = '\0';
@@ -294,7 +301,9 @@ int save_plain(FILE * fout, int r0, int c0, int rn, int cn) {
                 align = 1;
 
                 // If a numeric value exists
-                if ( (*pp)->flags & is_valid) {
+                if (cell_error_name(*pp) != NULL) {
+                    strcpy(num, cell_error_name(*pp));
+                } else if ( (*pp)->flags & is_valid) {
                     res = ui_get_formated_value(pp, col, formated_s);
                     // res = 0, indicates that in num we store a date
                     // res = 1, indicates a format is applied in num
@@ -304,12 +313,9 @@ int save_plain(FILE * fout, int r0, int c0, int rn, int cn) {
                         sprintf(num, "%.*f", roman->cur_sh->precision[col], (*pp)->v);
                     }
                 }
-                else {
-                     emptyfield++;
-               }
 
                 // If a string exists
-                if ((*pp)->label) {
+                if (cell_error_name(*pp) == NULL && cell_has_text(*pp)) {
                     str_copy_cut(text, (*pp)->label, sizeof(text));
                     align = 1;                                // right alignment
                     if ((*pp)->flags & is_label) {            // center alignment
@@ -320,23 +326,26 @@ int save_plain(FILE * fout, int r0, int c0, int rn, int cn) {
                         text[0] = '\0';
                     }
                 }
-                else {
-                     emptyfield++;
-               }
+                emptyfield = num[0] == '\0' && text[0] == '\0';
 
                 if (! conf_clipboard_delimited_tab) {
                     if (emptyfield) {
                         fwprintf(fout, L"%*s", out_widths[col-c0], " ");
                     } else {
+                        // pad_and_align just shows the number if the text is aligned to the right
+                        if (! conf_clipboard_wysiwyg && align == 1 && num[0] && text[0]) {
+                            char * s = join_text_and_number(*pp, num);
+                            str_copy_cut(text, s, sizeof(text));
+                            scxfree(s);
+                            num[0] = '\0';
+                        }
                         pad_and_align(text, num, out_widths[col-c0], align, 0, out, roman->cur_sh->row_format[row]);
                         fwprintf(fout, L"%ls", out);
                     }
                 } else if (emptyfield){
                    fwprintf(fout, L"\t");
-                } else if ( (*pp)->flags & is_valid) {
-                    fwprintf(fout, L"%s\t", num);
-                } else if ( (*pp)->label) {
-                    fwprintf(fout, L"%s\t", text);
+                } else {
+                    fwprintf(fout, L"%s%s%s\t", text, text[0] && num[0] ? " " : "", num);
                 }
             } else if (! conf_clipboard_delimited_tab) {
                 fwprintf(fout, L"%*s", out_widths[col-c0], " ");

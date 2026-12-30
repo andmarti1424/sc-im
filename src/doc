@@ -1528,7 +1528,8 @@ Commands for handling cell content:
 
     'mapping_timeout' [default 1500 milli seconds]
     this is used when some user input collides with the start of a mapping.
-    sc-im will wait 'mapping_timeout' for user to complete a mapping. If
+    sc-im will wait 'mapping_timeout' for user to complete a mapping. That time
+    is counted since the last key that was pressed, as in vim. If
     passed that time no mapping was reached, that input would be passed to
     the stdin buffer.
 
