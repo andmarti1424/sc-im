@@ -68,15 +68,16 @@ return "x"' 'GETNUM A0:A1'   '13\n3'
 test_lua 'col, row = sc.a2colrow("N3")
 sc.lsetstr(col, row, "hello")
 return "x"' 'GETSTRING N3\nGETNUM A0' 'hello\n1'
-# what is not a cell
+# what is not a cell. the number of rows depends on how sc-im was built
+ROWS=$(../src/sc-im --version 2>&1 | sed -n 's/^-DMAXROWS //p')
 LONG=abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz
 test_lua 's = ""
-for _, a in ipairs({"", "3", "N", "ABC1", "N3x", "N 3", "N-3", "N+3", " N3", "$N$3", "A65536", "A99999999999", "'$LONG'", "'$LONG'1"}) do
+for _, a in ipairs({"", "3", "N", "ABC1", "N3x", "N 3", "N-3", "N+3", " N3", "$N$3", "A'$((ROWS-1))'", "A'$ROWS'", "A99999999999", "'$LONG'", "'$LONG'1"}) do
     s = s .. a .. ":" .. tostring(pcall(sc.a2colrow, a)) .. "\\n"
 end
 s = s .. "nil:" .. tostring(pcall(sc.a2colrow, nil)) .. " none:" .. tostring(pcall(sc.a2colrow))
-return s'   'RECALC\nGETSTRING E9'   ":false\n3:false\nN:false\nABC1:false\nN3x:false\nN 3:false\nN-3:false\nN+3:false\n N3:false\n\$N\$3:false\nA65536:false\nA99999999999:false\n$LONG:false\n${LONG}1:false\nnil:false none:false"
-# the script ends with an error, and nothing is written. the message is shown twice as the formula is evaluated twice
+return s'   'RECALC\nGETSTRING E9'   ":false\n3:false\nN:false\nABC1:false\nN3x:false\nN 3:false\nN-3:false\nN+3:false\n N3:false\n\$N\$3:false\nA$((ROWS-1)):true\nA$ROWS:false\nA99999999999:false\n$LONG:false\n${LONG}1:false\nnil:false none:false"
+# the script ends with an error, and nothing is written. the message is shown just once, as the script is run once
 test_lua 'c, r = sc.a2colrow("ABC1")
 sc.lsetstr(c, r, "hello")
 return "x"' 'GETNUM A0\nGETSTRING A0' 'a2colrow: ABC1 is not a cell\n1'
