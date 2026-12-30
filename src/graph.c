@@ -82,6 +82,7 @@
  *       built, so it must be set whenever the formula of a cell changes.
  *       if it is not set, just the value is calculated.
  *   - EvalAll: the entire graph. Used when a file is loaded, with RECALC, etc.
+ *       each cell is evaluated once, when all it needs is ready. See EvalBottomUp().
  *   - EvalRange: a range, and everything that depends on it.
  *   - EvalList: the cells that were pasted, and everything that depends on them.
  *   - EvalEnts: the cells changed by undo or redo, and everything that depends on them.
@@ -137,6 +138,9 @@ int dep_size = 0;
 
 extern struct session * session;
 
+// incremented each time a vertex is destroyed, the graph is created, or it is evaluated: see EvalBottomUp
+static unsigned int graph_changes = 0;
+
 /************************************************************
  * These are the functions used for creating the depgraph
  * **********************************************************/
@@ -146,6 +150,7 @@ extern struct session * session;
  * \return An empty graph
  */
 graphADT GraphCreate() {
+   graph_changes++;
    graphADT emptyGraph = (graphCDT *) calloc(1, sizeof(graphCDT));
    return emptyGraph;
 }
@@ -460,6 +465,7 @@ void print_vertexs() {
  */
 void destroy_vertex(struct sheet * sh, struct ent * ent) {
    if (graph == NULL || ent == NULL) return;
+   graph_changes++;
    //sc_debug("destroying vertex %d %d", ent->row, ent->col);
 
    vertexT * v_prev, * v_cur = graph->vertices;
@@ -889,44 +895,90 @@ void EvalAll() {
 
 
 /**
+ * \brief Eval the cell of a vertex if all it needs was already evaluated. Used by EvalBottomUp
+ * \return 1 if it was evaluated
+ */
+static int eval_if_ready(vertexT * v) {
+    if (v->eval_visited || ! All_vertexs_of_edges_visited(v->edges, 1)) return 0;
+    struct ent * p = *ATBL(v->sheet, v->sheet->tbl, v->ent->row, v->ent->col);
+    v->eval_visited = 1;
+    if (p && p->expr) EvalJustOneVertex(v->sheet, p, 0);
+    return 1;
+}
+
+
+/**
+ * \brief Go through the list of vertices, and eval the ones that are ready
+ * \param[in] changes value of graph_changes. If it changes when evaluating, this ends
+ * \return number of cells that were evaluated
+ */
+static int eval_pass(unsigned int changes) {
+    int done = 0;
+    vertexT * v;
+    for (v = graph->vertices; v != NULL; v = v->next) {
+        done += eval_if_ready(v);
+        if (changes != graph_changes) break; // v might not exist anymore
+    }
+    return done;
+}
+
+
+/**
  * \brief EvalBottomUp the entire dep graph
- * It operates bottom up.
- * \details Go through the list of vertices, and eval the ones whose edges were all evaluated.
- * Repeat that until no cell is evaluated. The ones that are part of a circular reference, or that
- * depend on one of them, are never ready, so they are not evaluated and this ends anyway.
+ * It operates bottom up: a cell is evaluated once all the ones of its edges were evaluated.
+ * \details
+ *   1. Go once through the list of vertices, and eval the ones that are ready. This is enough for the
+ *      cells that depend on others that are before them in the list (A1 = A0, A2 = A1, etc.).
+ *   2. For each one of the others, count how many of its edges are pending. When a cell is evaluated,
+ *      its back_edges tell who was waiting for it: they have one less pending, and the ones that have
+ *      no more are added to a queue, to be evaluated. So the list is not searched again for each cell,
+ *      and a chain where each cell depends on the next one (A0 = A1, A1 = A2, etc.) takes the same.
+ *   3. Go through the list again until nothing else is evaluated. Usually there is nothing to do here. It
+ *      is just in case the graph was changed while evaluating a cell (a Lua script could do it).
  *
- * Cells that depend on others that are before them in the list are all done in one pass. But if each one
- * depends on the next one (A0 = A1, A1 = A2, etc.), just one of them is ready in each pass.
+ * The cells that are part of a circular reference, or that depend on one of them, are never ready, so
+ * they are not evaluated and this ends anyway.
  * \return none
  */
 void EvalBottomUp() {
-    //print_vertexs();
-    vertexT * temp = graph->vertices;
-    struct ent * p;
+    vertexT * v;
+    edgeT * e;
+    size_t left = 0, head = 0, tail = 0;
+    unsigned int changes = ++graph_changes;
 
     markAllVerticesNotVisited(1);
-    int evalDone = 0;
 
-    while (temp != NULL) {
-        //sc_debug("analizo %d %d", temp->ent->row, temp->ent->col);
-        if ( ! temp->eval_visited && (temp->edges == NULL || All_vertexs_of_edges_visited(temp->edges, 1))) {
-            //sc_debug("visito %d %d", temp->ent->row, temp->ent->col);
+    // step 1
+    eval_pass(changes);
 
-            if ((p = *ATBL(temp->sheet, temp->sheet->tbl, temp->ent->row, temp->ent->col)) && p->expr) {
-                EvalJustOneVertex(temp->sheet, p, 0);
-            }
-            temp->eval_visited = 1;
-            evalDone = 1;
+    // step 2
+    if (changes == graph_changes) {
+        for (v = graph->vertices; v != NULL; v = v->next) {
+            if (v->eval_visited) continue;
+            left++;
+            v->pending = 0;
+            for (e = v->edges; e != NULL; e = e->next)
+                if (! e->connectsTo->eval_visited) v->pending++;
         }
-        temp = temp->next;
-        if (temp == NULL) {
-            //sc_debug("temp is null. evaldone: %d", evalDone);
-            if (! evalDone) return;
-            evalDone = 0;
-            temp = graph->vertices;
+        if (! left) return;
+
+        // the vertices whose pending edges got to 0. each one is added once at most
+        vertexT ** queue = (vertexT **) scxmalloc(left * sizeof(vertexT *));
+        for (v = graph->vertices; v != NULL; v = v->next)
+            if (! v->eval_visited && v->pending == 0) queue[tail++] = v;
+
+        while (head < tail) {
+            v = queue[head++];
+            eval_if_ready(v);
+            if (changes != graph_changes) break; // the ones of the queue might not exist anymore
+            for (e = v->back_edges; e != NULL; e = e->next)
+                if (! e->connectsTo->eval_visited && --e->connectsTo->pending == 0) queue[tail++] = e->connectsTo;
         }
+        scxfree((char *) queue);
     }
-    return;
+
+    // step 3
+    while (eval_pass(graph_changes));
 }
 
 

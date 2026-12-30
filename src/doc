@@ -1359,7 +1359,9 @@ Commands for handling cell content:
                 will output 'Mar 1984' with my current locale.
 
             NOTES: + You can edit the date value by changing the text content
-                     of the cell with 'E' command.
+                     of the cell with 'E' command. The year can have 2 or 4
+                     digits. If the text is not a date, nothing is changed. To
+                     enter a text in that cell, delete it first with 'x'.
                    + To get current locale's D_FMT format, you might want to
                    issue ``locale -k d_fmt`` on your current shell.
 
@@ -1376,7 +1378,8 @@ Commands for handling cell content:
 
             NOTE: Take note here that if you edit the date with the 'E' command,
             sc-im will nevertheless convert the date using locale's D_FMT format
-            and not the one you used with datefmt.
+            and not the one you used with datefmt. The one of the cell is also
+            used, but just if they can not be confused, as '2001-09-08'.
             You will need to reapply :datefmt "%d/%m/%Y" or whatever format
             you used earlier to reapply the format after the modification.
 

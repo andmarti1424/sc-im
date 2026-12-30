@@ -54,6 +54,7 @@ typedef struct vertexTag {
     struct sheet * sheet;
     int visited;
     int eval_visited; // just to not to collide with previous. its used in EvalBottomUp.
+    int pending;      // number of edges that were not evaluated yet. its used in EvalBottomUp.
     struct edgeTag * edges;
     struct edgeTag * back_edges;
     struct vertexTag * next;

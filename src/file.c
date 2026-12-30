@@ -73,6 +73,7 @@
 #include "utils/string.h"
 #include "utils/dictionary.h"
 #include "cmds/cmds_edit.h"
+#include "function.h"
 #include "xmalloc.h"
 #include "y.tab.h"
 #include "formats/xlsx.h"
@@ -958,6 +959,7 @@ sc_readfile_result readfile(char * fname, int eraseflg) {
 
     char * file_line = NULL;
     size_t file_line_size = 0;
+    hold_external++; // all is evaluated below, once the file is loaded
     while (! brokenpipe && getline(&file_line, &file_line_size, f) != -1) {
         line_reserve(strlen(file_line) + 1);
         strcpy(line, file_line);
@@ -966,6 +968,7 @@ sc_readfile_result readfile(char * fname, int eraseflg) {
     }
     free(file_line);
     fclose(f);
+    hold_external--;
 
     roman->loading = 0;
     linelim = -1;

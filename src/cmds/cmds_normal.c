@@ -59,6 +59,7 @@
 #include "../actions/shift.h"
 #include "../main.h"    // for sig_winchg
 #include "../interp.h"
+#include "../function.h"
 #include "../utils/extra.h"
 #ifdef UNDO
 #include "../undo.h"
@@ -793,6 +794,7 @@ void do_normalmode(struct block * buf) {
             {
             if (bs != 2) return;
             int ic = cmd_multiplier; // orig
+            hold_external++; // all is evaluated again below
 
             // deleterow
             if (buf->pnext->value == L'r') {
@@ -808,6 +810,7 @@ void do_normalmode(struct block * buf) {
                 del_selected_cells(sh);
             }
 
+            hold_external--;
             rebuild_graph_and_eval();
             ui_update(TRUE);
             break;

@@ -72,6 +72,8 @@ char * dofmt(char * fmtstr, double v);
 /* if set, @ext does not run its command, and the last result is used. It has to be set just to
  * evaluate what is going to be evaluated again: those commands can be slow, or change something */
 extern int hold_external;
+/* the same, but just for the formula of a cell: it was evaluated when it was entered */
+extern struct ent * external_done;
 char * doext(struct sheet * sh, struct ent * ent, struct enode * se);
 char * dosval(struct ent * ep);
 char * dosubstr(char * s, int v1, int v2);

@@ -1000,6 +1000,7 @@ char * dofmt(char * fmtstr, double v) {
  * \return char *
  */
 int hold_external = 0; // see hold_external in function.h
+struct ent * external_done = NULL; // see external_done in function.h
 
 char * doext(struct sheet * sh, struct ent * ent, struct enode *se) {
     char buff[FBUFLEN];        /* return of the command, not permanently alloc */
@@ -1012,7 +1013,7 @@ char * doext(struct sheet * sh, struct ent * ent, struct enode *se) {
      * may evaluate this cell before its inputs (stale values on load) */
     command = seval(sh, ent, se->e.o.left, 0);
     value = eval(sh, ent, se->e.o.right, 0);
-    if (hold_external) {
+    if (hold_external || (ent != NULL && ent == external_done)) {
         // it is evaluated just to know what it depends on. the last result is used
         if (command) scxfree(command);
     } else if ( ! get_conf_int("external_functions") ) {

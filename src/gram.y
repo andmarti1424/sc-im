@@ -5,6 +5,7 @@
 #include "sc.h"
 #include "cmds/cmds.h"
 #include "interp.h"
+#include "function.h"
 #include "macros.h"
 #include "actions/sort.h"
 #include "actions/filter.h"
@@ -542,13 +543,17 @@ command:
     |    S_DELETECOL COL             {
                                        struct roman * roman = session->cur_doc;
                                        struct sheet * sh = roman->cur_sh;
+                                       hold_external++; // all is evaluated again below
                                        deletecol(sh, $2, 1);
+                                       hold_external--;
                                        rebuild_graph_and_eval(); // as it is done when using the keyboard
                                      }
     |    S_DELETEROW NUMBER          {
                                        struct roman * roman = session->cur_doc;
                                        struct sheet * sh = roman->cur_sh;
+                                       hold_external++; // all is evaluated again below
                                        deleterow(sh, $2, 1);
+                                       hold_external--;
                                        rebuild_graph_and_eval(); // as it is done when using the keyboard
                                      }
 

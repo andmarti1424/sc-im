@@ -45,3 +45,5 @@ test44: evaluation of a range and of the cells that depend on it, after FILL, FC
 test45: marks that are set again while the range that they define is selected, and fcopy up to the last row. (needs python3)
 test46: text formulas that could return a number, FILL over errors and formulas, edit mode with an empty line, and resize when starting. (needs python3)
 test47: export and copy cells that have a text and a number, or an error, and keys pressed when command_timeout expires. (needs python3)
+test48: text entered in cells with a date, @filename, number of times that @ext runs its command, and errors of Lua scripts. (needs python3)
+test49: order of the evaluation of all the cells: chains in both directions, several sheets, circular references and big files.

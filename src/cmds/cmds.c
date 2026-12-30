@@ -1367,7 +1367,11 @@ void del_selected_cells(struct sheet * sh) {
 void enter_cell_content(struct sheet * sh, int r, int c, char * submode,  wchar_t * content) {
     (void) swprintf(interp_line, BUFFERSIZE, L"%s %s = %ls", submode, v_name(r, c), content);
     send_to_interp(interp_line);
-    if (get_conf_int("autocalc") && ! session->cur_doc->loading) EvalRange(sh, r, c, r, c);
+    if (get_conf_int("autocalc") && ! session->cur_doc->loading) {
+        external_done = *ATBL(sh, sh->tbl, r, c);
+        EvalRange(sh, r, c, r, c);
+        external_done = NULL;
+    }
 }
 
 

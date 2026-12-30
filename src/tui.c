@@ -1407,8 +1407,12 @@ void sig_winchg(int signum) {
  * \return none
  */
 void ui_bail(lua_State *L, char * msg) {
-    extern char stderr_buffer[1024];
-    fprintf(stderr,"FATAL ERROR: %s: %s\n", msg, lua_tostring(L, -1));
+    const char * error = lua_tostring(L, -1);
+    if (get_conf_int("nocurses")) {
+        fprintf(stderr, "FATAL ERROR: %s: %s\n", msg, error ? error : "");
+        fflush(stderr);
+        return;
+    }
     move(0, 0);
     clrtobot();
     wrefresh(stdscr);
@@ -1417,9 +1421,7 @@ void ui_bail(lua_State *L, char * msg) {
     clrtobot();
     status_line_empty = 1;
     clearok(stdscr, TRUE);
-    mvprintw(0, 0, "%s", stderr_buffer);
-    stderr_buffer[0]='\0';
-    fseek(stderr, 0, SEEK_END);
+    mvprintw(0, 0, "FATAL ERROR: %s: %s\n", msg, error ? error : "");
     refresh();
     getch();
     set_term(sstdout);

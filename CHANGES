@@ -24,6 +24,12 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/30/2026:
+            Dates entered as text accept years of 2 or 4 digits. If the text is not a date, nothing is changed (also with datefmt)
+            Fix @filename: it was empty after loading a file, and it was not updated
+            @ext runs its command just once when loading a file, entering a formula, or deleting rows or columns
+            Fix first letter lost in the error messages of Lua scripts
+            Faster evaluation of the entire graph when cells depend on others that are after them
+
             Cells with a text and a number are exported with both of them to csv, tab, markdown and tex.
             Fix cells with a text and a number that were copied to the clipboard as empty.
             Fix cells with an error that were exported as a number to markdown, txt and the clipboard.

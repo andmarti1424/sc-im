@@ -71,6 +71,10 @@
 #include "tui.h"
 #include "range.h"
 #include "xmalloc.h" // for scxfree
+#ifdef USELOCALE
+#include <locale.h>
+#include <langinfo.h>
+#endif
 #include "lex.h"     // for atocol
 #include "function.h"
 #include "interp.h"
@@ -813,8 +817,9 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
 
     case FILENAME: {
              char * curfile = session->cur_doc->name;
+             if (rebuild_graph && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);
+             int n = eval(sh, ent, se->e.o.left, rebuild_graph);
              if (curfile == NULL) return curfile;
-             int n = eval(sh, NULL, se->e.o.left, 0);
              char *s = strrchr(curfile, '/');
              if (n || s++ == NULL) s = curfile;
              p = scxmalloc( (size_t) (strlen(s) + 1));
@@ -1628,7 +1633,9 @@ void let(struct roman * roman, struct sheet * sh, struct ent * v, struct enode *
         v->expr = e;
         v->flags &= ~is_strexpr;
         // ADDED - here we store the cell dependences in a graph
+        if (! roman->loading) hold_external++; // it was already evaluated above
         if (roman->loading || cellerror != CELLERROR) eval(sh, v, e, 1);
+        if (! roman->loading) hold_external--;
     }
     if (v->cellerror == CELLOK) v->flags |= ( is_changed | is_valid );
     roman->modflg++;
@@ -1654,6 +1661,97 @@ void let(struct roman * roman, struct sheet * sh, struct ent * v, struct enode *
     #endif
 
     return;
+}
+
+
+/**
+ * \brief Read a date from a text, with a strptime format
+ * \param[in] text
+ * \param[in] fmt
+ * \param[out] value
+ * \return 1 if all the text is a valid date. 0 otherwise
+ */
+static int read_date(const char * text, const char * fmt, double * value) {
+    struct tm tm;
+    memset(&tm, 0, sizeof(struct tm));
+    tm.tm_mday = 1; // in case the format has no day
+    const char * end = strptime(text, fmt, &tm);
+    if (end == NULL) return 0;
+    while (*end == ' ') end++;
+    if (*end != '\0') return 0;
+    if (tm.tm_year < 1000 - 1900) return 0; // %Y accepts years of 1 to 3 digits
+
+    // mktime accepts dates like Feb 30, and changes them. noon is used, so daylight saving time does not matter
+    struct tm check = tm;
+    check.tm_hour = 12;
+    mktime(&check);
+    if (check.tm_mday != tm.tm_mday || check.tm_mon != tm.tm_mon) return 0;
+
+    *value = (double) mktime(&tm);
+    return 1;
+}
+
+
+/**
+ * \brief Read a date from a text. The year can have 2 or 4 digits, no matter which one of them the format has
+ * \details If just %y were used, 2001 would be read as 2020, since it only takes two digits
+ * \param[in] text
+ * \param[in] fmt
+ * \param[out] value
+ * \return 1 if all the text is a valid date. 0 otherwise
+ */
+static int text_to_date(const char * text, const char * fmt, double * value) {
+    int i, res = 0;
+    char * f = scxmalloc(strlen(fmt) + 1);
+    const char * year;
+    for (year = "yY"; *year && ! res; year++) {
+        strcpy(f, fmt);
+        for (i = 0; f[i] != '\0'; i++) {
+            if (f[i] != '%' || f[i+1] == '\0') continue;
+            i++;
+            if (f[i] == 'y' || f[i] == 'Y') f[i] = *year;
+        }
+        res = read_date(text, f, value);
+    }
+    scxfree(f);
+    return res;
+}
+
+
+/**
+ * \brief Order of the day, the month and the year in a date format
+ * \return 'y' if the year is the first one, 'd' if the day is before the month, 'm' if not. 0 if it is not known
+ */
+static char date_order(const char * fmt) {
+    char first = 0;
+    for (; *fmt != '\0'; fmt++) {
+        if (*fmt != '%' || *++fmt == '\0') continue;
+        if (strchr("yYF", *fmt)) return first ? first : 'y';
+        if (strchr("de", *fmt)) return first ? first : 'd';
+        if (strchr("mbBhD", *fmt)) return 'm';
+    }
+    return first;
+}
+
+
+/**
+ * \brief Read the date that was entered as a text in a cell that already has a date format
+ * \details The D_FMT format of the locale is used. The one of the cell is used too, but just if they can not be
+ * confused. If not, 08/09/2001 and 25/12/2001 could be read in a different way in the same column.
+ * \param[in] text
+ * \param[in] cell_fmt date format of the cell
+ * \param[out] value
+ * \param[out] fmt format of the locale, to show it if the text is not a date
+ * \return 1 if it is a date. 0 otherwise
+ */
+static int entered_date(const char * text, const char * cell_fmt, double * value, const char ** fmt) {
+    *fmt = cell_fmt;
+#ifdef USELOCALE
+    if (setlocale(LC_TIME, "") != NULL) *fmt = nl_langinfo(D_FMT);
+#endif
+    if (text_to_date(text, *fmt, value)) return 1;
+    char order = date_order(cell_fmt);
+    return (order == 'y' || (order && order == date_order(*fmt))) && text_to_date(text, cell_fmt, value);
 }
 
 
@@ -1788,6 +1886,24 @@ void slet(struct roman * roman, struct sheet * sh, struct ent * v, struct enode 
 #endif
         return;
     } else if (constant(se)) {
+        // entering a text for changing a datetime value
+        double date;
+        const char * fmt;
+        int is_date = 0;
+        if (v->format && v->format[0] == 'd' && p != NULL && *p != '\0') {
+            is_date = entered_date(p, &v->format[1], &date, &fmt);
+            if (! is_date && ! roman->loading) {
+                sc_error("%s: %.40s is not a date (%s). Nothing changed", v_name(v->row, v->col), p, fmt);
+                scxfree(p);
+                efree(se);
+#ifdef UNDO
+                dismiss_undo_item(NULL);
+                if (deps != NULL) free(deps);
+                deps = NULL;
+#endif
+                return;
+            }
+        }
         label(v, p, flushdir);
 
         if (p) scxfree(p);
@@ -1798,30 +1914,9 @@ void slet(struct roman * roman, struct sheet * sh, struct ent * v, struct enode 
             v->expr = (struct enode *) 0;
             v->flags &= ~is_strexpr;
         }
-        // entering new label for changing a datetime value
-        if (v->format && v->format[0] == 'd' && v->label) {
-            struct tm tm;
-            memset(&tm, 0, sizeof(struct tm));
-
-            // change for number 3 of issue 769:
-            // reconvert numeric value based on locale's D_FMT format instead of current format
-            char * f = &v->format[1];
-            #ifdef USELOCALE
-            #include <locale.h>
-            #include <langinfo.h>
-            char * loc = NULL;
-            f = NULL;
-            loc = setlocale(LC_TIME, "");
-            if (loc != NULL) f = nl_langinfo(D_FMT);
-            #endif
-            // reconvert numeric value based on locale's D_FMT format instead of current format
-            //if ( ! v->label) label(v, "", -1);
-
-            strptime(v->label, f, &tm);
-            v->v = (double) mktime(&tm);
+        if (is_date) {
+            v->v = date;
             v->flags |= ( is_changed | is_valid );
-            //commented for number 3 of issue 769
-            //label(v, "", -1); // free label
         }
     } else {
         if (p) free(p);                     // This prevents leaks in string formulas - missing in old sc
@@ -1830,7 +1925,9 @@ void slet(struct roman * roman, struct sheet * sh, struct ent * v, struct enode 
         efree(v->expr);
         v->expr = se;
 
+        hold_external++;                         // it was already evaluated above
         p = seval(sh, v, se, 1);                 /* ADDED for #652 - here we store the cell dependences in a graph */
+        hold_external--;
         if (p) scxfree(p);                    /***/
 
         v->flags |= (is_changed | is_strexpr);
@@ -2871,7 +2968,6 @@ int dateformat(struct sheet * sh, struct ent *v1, struct ent *v2, char * fmt) {
     struct ent * n;
     int maxr, maxc;
     int minr, minc;
-    struct tm tm;
 
     maxr = v2->row;
     maxc = v2->col;
@@ -2890,17 +2986,23 @@ int dateformat(struct sheet * sh, struct ent *v1, struct ent *v2, char * fmt) {
     for (r = minr; r <= maxr; r++) {
         for (c = minc; c <= maxc; c++) {
             n = lookat(sh, r, c);
-            if (locked_cell(sh, n->row, n->col) || ! (n)->label) continue;
+            if (locked_cell(sh, n->row, n->col) || ! (n)->label || n->label[0] == '\0') continue;
+
+            double date;
+            if (! text_to_date(n->label, fmt, &date)) {
+                sc_error("%s: %.40s is not a date (%s). Nothing changed", v_name(r, c), n->label, fmt);
+                continue;
+            }
 
             // free all ent content but its label
-            n->v = (double) 0;
             if (n->format) scxfree(n->format);
-            if (n->expr) efree(n->expr);
+            if (n->expr) {
+                GraphRemoveEdges(sh, n);
+                efree(n->expr);
+            }
             n->expr = NULL;
 
-            memset(&tm, 0, sizeof(struct tm));
-            strptime((n)->label, fmt, &tm);
-            n->v = (double) mktime(&tm);
+            n->v = date;
             n->flags |= ( is_changed | is_valid );
             //commented for number 3 of issue 769
             //label(n, "", -1); // free label
