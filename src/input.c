@@ -108,6 +108,9 @@ void handle_input(struct block * buffer) {
         // if command pending, refresh 'ef' only. Multiplier and cmd pending
         if (cmd_pending) ui_print_mult_pend();
 
+        // The window could have been resized
+        ui_check_resize();
+
         // Modify cursor state according to the current mode
         ui_handle_cursor();
 

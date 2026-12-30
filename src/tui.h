@@ -68,6 +68,8 @@ extern struct srange * ranges;
 extern struct ent ** p;
 
 void ui_start_screen();
+void ui_resize_handler(int signum);
+void ui_check_resize();
 void ui_stop_screen();
 int ui_getch(wint_t * wd);
 int ui_getch_b(wint_t * wd);

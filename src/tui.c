@@ -1348,9 +1348,36 @@ void ui_show_text(char * val) {
 }
 
 
+static volatile sig_atomic_t resize_pending = 0; // set when the window was resized, and it was not drawn again yet
+
 /**
- * \brief
- * UI function that's called after SIGWINCH signal.
+ * \brief Handler of the SIGWINCH signal
+ * \details The signal can be received at any time: when sc-im starts and the sheets do not exist yet, or while the
+ * screen is being drawn. So nothing is drawn here. That is done by ui_check_resize()
+ * \return none
+ */
+void ui_resize_handler(int signum) {
+    resize_pending = 1;
+    return;
+}
+
+
+/**
+ * \brief Draw the screen again if the window was resized. Called while waiting for a key
+ * \return none
+ */
+void ui_check_resize() {
+    if (! resize_pending) return;
+    resize_pending = 0;
+    sig_winchg(SIGWINCH);
+    return;
+}
+
+
+/**
+ * \brief Adjust the windows to the size of the terminal, and draw all again
+ * \details It must not be used as a signal handler. See ui_resize_handler()
+ * \param[in] signum not used
  * \return none
  */
 void sig_winchg(int signum) {

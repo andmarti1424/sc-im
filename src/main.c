@@ -612,7 +612,6 @@ void signals() {
     void sig_abrt(int signum);
     void sig_term(int signum);
     void sig_nopipe(int signum);
-    void sig_winchg(int signum);
     void sig_tstp(int signum);
     void sig_cont(int signum);
 
@@ -621,7 +620,7 @@ void signals() {
     signal(SIGTERM, sig_term); // kill
     signal(SIGPIPE, sig_nopipe);
     //(void) signal(SIGALRM, time_out);
-    signal(SIGWINCH, sig_winchg);
+    signal(SIGWINCH, ui_resize_handler);
     //(void) signal(SIGBUS, doquit);
     //(void) signal(SIGFPE, doquit);
     signal(SIGTSTP, sig_tstp);

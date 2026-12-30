@@ -1441,6 +1441,7 @@ void fill(struct sheet * sh, struct ent * v1, struct ent * v2, double start, dou
             for (c = minc; c <= maxc; c++) {
                 n = lookat(sh, r, c);
                 if (n->flags & is_locked) continue;
+                if (n->expr) GraphRemoveEdges(sh, n); // it does not depend on other cells any more
                 (void) clearent(n);
                 n->v = start;
                 start += inc;
@@ -1452,6 +1453,8 @@ void fill(struct sheet * sh, struct ent * v1, struct ent * v2, double start, dou
         for (c = minc; c <= maxc; c++)
             for (r = minr; r <= maxr; r++) {
                 n = lookat(sh, r, c);
+                if (n->flags & is_locked) continue;
+                if (n->expr) GraphRemoveEdges(sh, n); // it does not depend on other cells any more
                 (void) clearent(n);
                 n->v = start;
                 start += inc;
@@ -1654,6 +1657,68 @@ void let(struct roman * roman, struct sheet * sh, struct ent * v, struct enode *
 }
 
 
+#define RETURNS_TEXT   1
+#define RETURNS_NUMBER 2
+
+/**
+ * \brief Check what a text formula can return, whatever the value of the cells is
+ * \details seval() just evaluates one of the options of an \@if, so it can not be known from its result.
+ * What each function needs as a text is checked too. A reference to a cell is taken as a text.
+ * If a new text function is added to seval(), it has to be added here too.
+ * \param[in] se
+ * \return RETURNS_TEXT, RETURNS_NUMBER, or both if it depends on a condition
+ */
+static int text_formula_returns(struct enode * se) {
+    if (se == NULL) return 0;
+
+    switch (se->op) {
+        case O_SCONST:
+        case O_VAR:
+        case STINDEX:
+        case EXT:
+#ifdef XLUA
+        case LUA:
+#endif
+        case REF_:
+        case COLTOA:
+        case CHR:
+        case FILENAME:
+            return RETURNS_TEXT;
+
+        case 'f':
+        case 'F':
+            return text_formula_returns(se->e.o.left);
+
+        case IF:
+        case '?':
+            return text_formula_returns(se->e.o.right->e.o.left) | text_formula_returns(se->e.o.right->e.o.right);
+
+        case '#':
+            return RETURNS_TEXT | text_formula_returns(se->e.o.left) | text_formula_returns(se->e.o.right);
+
+        case DATE:
+            return RETURNS_TEXT | text_formula_returns(se->e.o.right);
+
+        case FMT:
+        case UPPER:
+        case LOWER:
+        case SET8BIT:
+        case CAPITAL:
+        case SVAL:
+        case SUBSTR:
+        case SEVALUATE:
+            return RETURNS_TEXT | text_formula_returns(se->e.o.left);
+
+        case REPLACE:
+            return RETURNS_TEXT | text_formula_returns(se->e.o.left) |
+                   text_formula_returns(se->e.o.right->e.o.left) | text_formula_returns(se->e.o.right->e.o.right);
+
+        default:
+            return RETURNS_NUMBER;
+    }
+}
+
+
 /**
  * \brief slet()
  * \param[in] v
@@ -1683,9 +1748,15 @@ void slet(struct roman * roman, struct sheet * sh, struct ent * v, struct enode 
     char * p;
     if (v->row == sh->currow && v->col == sh->curcol) cellassign = 1;
     exprerr = 0;
+    // if not rejected here, it would depend on the value of other cells, that might not be loaded yet
+    int is_mixed = text_formula_returns(se) == (RETURNS_TEXT | RETURNS_NUMBER);
 
     (void) signal(SIGFPE, eval_fpe);
-    if (setjmp(fpe_save)) {
+    if (is_mixed) {
+        cellerror = v->cellerror;
+        exprerr = 1;
+        p = NULL;
+    } else if (setjmp(fpe_save)) {
         sc_error ("Floating point exception in cell %s", v_name(v->row, v->col));
         cellerror = CELLERROR;
         p = "";
@@ -1705,8 +1776,17 @@ void slet(struct roman * roman, struct sheet * sh, struct ent * v, struct enode 
     if (exprerr) {
         efree(se);
         if (v->expr) EvalJustOneVertex(sh, v, 1); // the previous formula remains
-        if (exprerr == 2) sc_error("The formula is numeric, and not a text. Enter it with '='");
+        if (is_mixed) sc_error("%s: formula not entered, as it could return a text or a number", v_name(v->row, v->col));
+        else if (exprerr == 2) sc_error("The formula is numeric, and not a text. Enter it with '='");
         else sc_error("Error in the text formula");
+#ifdef UNDO
+        if (! roman->loading) { // nothing changed
+            dismiss_undo_item(NULL);
+            if (deps != NULL) free(deps);
+            deps = NULL;
+        }
+#endif
+        return;
     } else if (constant(se)) {
         label(v, p, flushdir);
 

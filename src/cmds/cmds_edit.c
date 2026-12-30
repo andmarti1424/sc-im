@@ -68,15 +68,40 @@ extern char ori_insert_edit_submode;
 static wint_t wi; /**< char read from stdin */
 extern struct session * session;
 
+static void do_edit_key(struct block * sb);
+
 /**
- * \brief TODO Document do_editmode()
- *
+ * \brief Handle a key in EDIT mode
+ * \details Some movements return a position out of the line when it is empty, for instance.
+ * It is fixed here, since other keys write in that position.
  * \param[in] sb
  *
  * \return none
  */
 
 void do_editmode(struct block * sb) {
+    do_edit_key(sb);
+
+    int len = wcslen(inputline);
+    if (real_inputline_pos < 0 || real_inputline_pos > len) {
+        real_inputline_pos = real_inputline_pos < 0 ? 0 : len;
+        inputline_pos = wcswidth(inputline, real_inputline_pos);
+        ui_show_header();
+    }
+    if (inputline_pos < 0) inputline_pos = 0;
+    return;
+}
+
+
+/**
+ * \brief Do the action of a key in EDIT mode
+ *
+ * \param[in] sb
+ *
+ * \return none
+ */
+
+static void do_edit_key(struct block * sb) {
     struct roman * roman = session->cur_doc;
     struct sheet * sh = roman->cur_sh;
     int pos;
@@ -91,7 +116,7 @@ void do_editmode(struct block * sb) {
         return;
 
     } else if (sb->value == L'l' || sb->value == OKEY_RIGHT) { // RIGHT
-        if (real_inputline_pos < wcslen(inputline)-1) {
+        if (real_inputline_pos + 1 < wcslen(inputline)) {
             real_inputline_pos++;
             inputline_pos = wcswidth(inputline, real_inputline_pos);
         }
@@ -164,7 +189,7 @@ void do_editmode(struct block * sb) {
 
     } else if (sb->value == L'r') {         // r
         //curs_set(1);
-        if (ui_getch_b(&wi) != -1) inputline[real_inputline_pos] = wi;
+        if (ui_getch_b(&wi) != -1 && real_inputline_pos < wcslen(inputline)) inputline[real_inputline_pos] = wi;
         //curs_set(2);
         ui_show_header();
         return;
@@ -356,6 +381,8 @@ void do_editmode(struct block * sb) {
         wint_t c = wi;
         while (c != OKEY_ENTER && c != -1) {
             if (iswprint(c)) {
+                if (real_inputline_pos >= BUFFERSIZE - 1) return;
+                if (inputline[real_inputline_pos] == L'\0') inputline[real_inputline_pos + 1] = L'\0'; // at the end of the line
                 inputline[real_inputline_pos] = c;
                 ++real_inputline_pos;
                 inputline_pos = wcswidth(inputline, real_inputline_pos);
@@ -460,7 +487,8 @@ void do_editmode(struct block * sb) {
             case L'F':
                 if (ui_getch_b(&wi) == -1) return;
                 pos = look_back((wchar_t) wi);
-                if (pos != -1) del_range_wchars(inputline, pos, real_inputline_pos-1);
+                if (pos == -1) break;
+                del_range_wchars(inputline, pos, real_inputline_pos-1);
                 real_inputline_pos = pos;
                 inputline_pos = wcswidth(inputline, real_inputline_pos);
                 break;
@@ -586,10 +614,12 @@ int last_nonblank_char() {
 
 int back_word(int big_word) {
     int c, cpos = real_inputline_pos;
+    if (cpos <= 0) return 0;
     if (inputline[cpos-1] == L' ' ) cpos--;
 
     while (cpos)
         if ((c = inputline[--cpos]) && c == L' ' ) return cpos+1;
+        else if ( cpos == 0 ) return 0; // there is nothing before this one
         else if ( istext( inputline [cpos] ) && ! istext( inputline[cpos - 1] ) && ! big_word ) return cpos;
         else if ( ! istext( inputline [cpos] ) && istext( inputline[cpos - 1] ) && ! big_word ) return cpos;
     return cpos;

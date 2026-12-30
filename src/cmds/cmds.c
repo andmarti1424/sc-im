@@ -1482,6 +1482,7 @@ void clearent(struct ent * v) {
     v->ucolor = NULL;
 
     v->flags = is_changed;
+    v->cellerror = CELLOK;
 
     roman->modflg++;
     return;
