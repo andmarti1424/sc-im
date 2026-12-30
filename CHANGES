@@ -24,6 +24,13 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/30/2026:
+            Files with .xls extension are not overwritten with sc format when saving, as they can only be read (issue 625)
+            Files that could not be opened are not overwritten with :w or :wq
+            Files with .txt extension are saved as delimited text, instead of sc format
+            Files with .markdown extension can be opened and saved
+            Fix crash when saving a new file with a name longer than the one it was opened with
+            Added test57.
+
             Fix terminal codes written to stderr (issue 759)
             Errors of Lua scripts are shown in the screen even if stderr is redirected
 

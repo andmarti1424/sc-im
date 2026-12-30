@@ -221,28 +221,63 @@ char get_delim(char *type) {
 
 
 /**
+ * \brief Check if a file name ends with an extension
+ * \param[in] fname
+ * \param[in] ext extension with its dot
+ * \return 1 if so, and there is something before it
+ */
+static int has_extension(const char * fname, const char * ext) {
+    size_t len = strlen(fname), len_ext = strlen(ext);
+    return len > len_ext && ! strcasecmp(&fname[len - len_ext], ext);
+}
+
+
+static int is_markdown(const char * fname) {
+    return has_extension(fname, ".md") || has_extension(fname, ".mkd") || has_extension(fname, ".markdown");
+}
+
+
+/**
+ * \brief Set the name of the file of a doc
+ * \details PATHLEN is always reserved, as savefile() can change it to a longer one
+ * \param[in] roman
+ * \param[in] fname
+ * \return none
+ */
+static void set_doc_name(struct roman * roman, const char * fname) {
+    char * name = malloc(PATHLEN);
+    snprintf(name, PATHLEN, "%s", fname);
+    if (roman->name != NULL) free(roman->name);
+    roman->name = name;
+}
+
+
+/**
  * \brief Write the current doc to a file, in the format given by its extension
  * \param[in] curfile file name
  * \return 0 on success; -1 on error
  */
 static int write_by_extension(char * curfile) {
     struct sheet * sh = session->cur_doc->cur_sh;
-    int len = strlen(curfile);
 
     // treat csv
-    if (len > 4 && ! strcasecmp( & curfile[len-4], ".csv")) {
+    if (has_extension(curfile, ".csv")) {
         return export_delim(curfile, get_delim("csv"), 0, 0, sh->maxrow, sh->maxcol, 1);
 
     // treat tab
-    } else if (len > 4 && (! strcasecmp( & curfile[len-4], ".tsv") || ! strcasecmp( & curfile[len-4], ".tab"))) {
+    } else if (has_extension(curfile, ".tsv") || has_extension(curfile, ".tab")) {
         return export_delim(curfile, '\t', 0, 0, sh->maxrow, sh->maxcol, 1);
 
+    // treat txt. it is imported as csv too
+    } else if (has_extension(curfile, ".txt")) {
+        return export_delim(curfile, get_delim("txt"), 0, 0, sh->maxrow, sh->maxcol, 1);
+
     // treat markdown format
-    } else if ((len > 3 && ! strcasecmp( & curfile[len-3], ".md")) || (len > 4 && ! strcasecmp( & curfile[len-4], ".mkd"))) {
+    } else if (is_markdown(curfile)) {
         return export_markdown(curfile, 0, 0, sh->maxrow, sh->maxcol);
 
     // treat xlsx format
-    } else if (len > 5 && ! strcasecmp( & curfile[len-5], ".xlsx")) {
+    } else if (has_extension(curfile, ".xlsx")) {
 #ifndef XLSX_EXPORT
         sc_error("XLSX export support not compiled in. Please save file in other extension.");
         return -1;
@@ -256,8 +291,13 @@ static int write_by_extension(char * curfile) {
 #endif
 
     // prevent saving files with ".ods" in its name
-    } else if (len > 4 && ! strcasecmp( & curfile[len-4], ".ods")) {
+    } else if (has_extension(curfile, ".ods")) {
         sc_error("Cannot save \'%s\' file. ODS file saving is not yet supported.", curfile);
+        return -1;
+
+    // the same with ".xls": libxls can not write them (issue 625)
+    } else if (has_extension(curfile, ".xls")) {
+        sc_error("Cannot save \'%s\': XLS files can only be read. Save it as .xlsx", curfile);
         return -1;
     }
 
@@ -351,8 +391,7 @@ int savefile() {
     if (backup_exists(name)) remove_backup(name);
 #endif
 
-    if (doc->name == NULL) doc->name = malloc(sizeof(char)*PATHLEN);
-    strcpy(doc->name, name);
+    set_doc_name(doc, name);
     doc->modflg = 0;
 #ifdef UNDO
     undo_mark_saved();
@@ -860,82 +899,59 @@ sc_readfile_result readfile(char * fname, int eraseflg) {
 
     // Check if file is a correct format
     int len = strlen(fname);
-    if (! strcmp( & fname[len-3], ".sc") ||
+    if ((len >= 3 && ! strcmp( & fname[len-3], ".sc")) ||
         (len >= strlen(CONFIG_FILE) && ! strcasecmp( & fname[len-strlen(CONFIG_FILE)], CONFIG_FILE))) {
         // pass
 
-    // If file is an xlsx file, we import it
-    } else if (len > 5 && ! strcasecmp( & fname[len-5], ".xlsx")){
-        #ifndef XLSX
-        sc_error("XLSX import support not compiled in");
-        #else
-        open_xlsx(fname, "UTF-8");
-        if (roman->name != NULL) free(roman->name);
-        roman->name = malloc(sizeof(char)*PATHLEN);
-        strcpy(roman->name, fname);
-        roman->modflg = 0;
-        #endif
+    // It is a new file. It will be created when saving it
+    } else if (access(fname, F_OK) != 0) {
+        set_doc_name(roman, fname);
         roman->loading = 0;
-        //TODO we should EvalAll here
-        return SC_READFILE_SUCCESS;
-
-    // If file is an ODS file, we import it
-    } else if (len > 4 && ! strcasecmp( & fname[len-4], ".ods")){
-        #ifndef ODS
-        sc_error("ODS import support not compiled in");
-        #else
-        open_ods(fname, "UTF-8");
-        if (roman->name != NULL) free(roman->name);
-        roman->name = malloc(sizeof(char)*PATHLEN);
-        strcpy(roman->name, fname);
-        roman->modflg = 0;
-        #endif
-        roman->loading = 0;
-        return SC_READFILE_SUCCESS;
-
-    // If file is an xls file, we import it
-    } else if (len > 4 && ! strcasecmp( & fname[len-4], ".xls")){
-        #ifndef XLS
-        sc_error("XLS import support not compiled in");
-        #else
-        open_xls(fname, "UTF-8");
-        roman->modflg = 0;
-        if (roman->name != NULL) free(roman->name);
-        roman->name = malloc(sizeof(char)*PATHLEN);
-        strcpy(roman->name, fname);
-        #endif
-        roman->loading = 0;
-        return SC_READFILE_SUCCESS;
-
-    // If file is a delimited text file, we import it
-    } else if (len > 4 && ( ! strcasecmp( & fname[len-4], ".csv") ||
-        ! strcasecmp( & fname[len-4], ".tsv") || ! strcasecmp( & fname[len-4], ".tab") ||
-        ! strcasecmp( & fname[len-4], ".txt") )){
-
-        import_csv(fname, get_delim(&fname[len-3])); // csv tsv tab txt delim import
-        if (roman->name != NULL) free(roman->name);
-        roman->name = malloc(sizeof(char)*PATHLEN);
-        strcpy(roman->name, fname);
-        roman->modflg = 0;
-        roman->loading = 0;
-        return SC_READFILE_SUCCESS;
-
-    // If file is a markdown text file, we try to import it
-    } else if (len > 3 && ( ! strcasecmp( & fname[len-3], ".md") ||
-          ! strcasecmp( & fname[len-4], ".mkd"))){
-
-      import_markdown(fname);
-      if (roman->name != NULL) free(roman->name);
-      roman->name = malloc(sizeof(char)*PATHLEN);
-      strcpy(roman->name, fname);
-      roman->modflg = 0;
-      roman->loading = 0;
-      return SC_READFILE_SUCCESS;
+        return SC_READFILE_DOESNTEXIST;
 
     } else {
-        sc_info("\"%s\" is not a sc-im compatible file", fname);
+        // If the file is of other format, we import it
+        int res = -1;
+
+        if (has_extension(fname, ".xlsx")) {
+            #ifndef XLSX
+            sc_error("XLSX import support not compiled in");
+            #else
+            res = open_xlsx(fname, "UTF-8");
+            //TODO we should EvalAll here
+            #endif
+
+        } else if (has_extension(fname, ".ods")) {
+            #ifndef ODS
+            sc_error("ODS import support not compiled in");
+            #else
+            res = open_ods(fname, "UTF-8");
+            #endif
+
+        } else if (has_extension(fname, ".xls")) {
+            #ifndef XLS
+            sc_error("XLS import support not compiled in");
+            #else
+            res = open_xls(fname, "UTF-8");
+            #endif
+
+        // delimited text file
+        } else if (has_extension(fname, ".csv") || has_extension(fname, ".tsv") ||
+                   has_extension(fname, ".tab") || has_extension(fname, ".txt")) {
+            res = import_csv(fname, get_delim(&fname[len-3])); // csv tsv tab txt delim import
+
+        } else if (is_markdown(fname)) {
+            res = import_markdown(fname);
+
+        } else {
+            sc_info("\"%s\" is not a sc-im compatible file", fname);
+        }
+
         roman->loading = 0;
-        return SC_READFILE_ERROR;
+        if (res < 0) return SC_READFILE_ERROR;
+        set_doc_name(roman, fname);
+        roman->modflg = 0;
+        return SC_READFILE_SUCCESS;
     }
 
     // We open an 'sc' format file
@@ -947,11 +963,7 @@ sc_readfile_result readfile(char * fname, int eraseflg) {
     f = fopen(save, "r");
     if (f == NULL) {
         roman->loading = 0;
-        if (strstr(save, "scimrc") == NULL) {
-            if (roman->name != NULL) free(roman->name);
-            roman->name = malloc(sizeof(char)*PATHLEN);
-            strcpy(roman->name, save);
-        }
+        if (strstr(save, "scimrc") == NULL) set_doc_name(roman, save);
         return SC_READFILE_DOESNTEXIST;
     }
 
@@ -975,11 +987,7 @@ sc_readfile_result readfile(char * fname, int eraseflg) {
     if (eraseflg) {
         cellassign = 0;
     }
-    if (strstr(save, "scimrc") == NULL) {
-        if (roman->name != NULL) free(roman->name);
-        roman->name = malloc(sizeof(char)*PATHLEN);
-        strcpy(roman->name, save);
-    }
+    if (strstr(save, "scimrc") == NULL) set_doc_name(roman, save);
     EvalAll();
     roman->modflg = 0;
     return SC_READFILE_SUCCESS;
@@ -2431,6 +2439,14 @@ void load_tbl(char * loading_file) {
 
     if (strlen(name) != 0) {
         sc_readfile_result result = readfile(name, 0);
+
+        // the file could not be opened: forget its name. if not, :w or :wq would overwrite it (issue 625)
+        struct roman * roman = session->cur_doc;
+        if (result == SC_READFILE_ERROR && roman->name != NULL) {
+            free(roman->name);
+            roman->name = NULL;
+        }
+
         if (! get_conf_int("nocurses")) {
             if (result == SC_READFILE_DOESNTEXIST) {
                 // It's a new record!

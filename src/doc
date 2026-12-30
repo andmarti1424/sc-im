@@ -415,6 +415,8 @@ Commands for handling cell content:
                  {file} can be an sc format file (.sc), a comma-separated file
                  (.csv), a tab-separated file (.tab, .tsv),a markdown table
                  file (.md, mkd, .markdown), an xlsx or xls file.
+                 Files with xls and ods extension can only be read. Save them
+                 with other extension, as xlsx.
 
                  If loading a csv, tab or tsv file and
                  'import_delimited_to_text' configuration variable is set

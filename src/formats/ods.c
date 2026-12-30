@@ -78,19 +78,15 @@ int open_ods(char * fname, char * encoding) {
     struct zip_file * zf;
     struct zip_stat sb_content;
 
-    char buf[100];
     int err;
     int len;
 
     // open zip file
     if ((za = zip_open(fname, 0, &err)) == NULL) {
-        //zip_error_to_str(buf, sizeof(buf), err, errno);
-        //sc_error("can't open zip archive `%s': %s", fname, buf);
         zip_error_t error;
         zip_error_init_with_code(&error, err);
-        sc_error("can't open zip archive `%s': %s", fname, buf);
+        sc_error("can't open zip archive `%s': %s", fname, zip_error_strerror(&error));
         zip_error_fini(&error);
-        return -1;
         return -1;
     }
 
