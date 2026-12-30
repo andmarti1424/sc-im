@@ -101,7 +101,6 @@ void editexp(struct sheet * sh, int row, int col);
 void edits(struct sheet * sh, int row, int col, int saveinfile);
 int dateformat(struct sheet * sh, struct ent *v1, struct ent *v2, char * fmt);
 
-extern void EvalAllVertexs();
 extern void EvalJustOneVertex(struct sheet * sh, struct ent * p, int rebuild_graph);
 
 /* g_type can be: */

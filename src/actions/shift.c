@@ -223,7 +223,7 @@ void shift_range(struct sheet * sh, int delta_rows, int delta_cols, int tlrow, i
 void shift_cells_down(struct sheet * sh, int deltarows, int deltacols) {
     int r, c;
     struct ent ** pp;
-    GraphSetUnordered();
+    GraphSetUnordered(); // just part of the cells are moved, so the list of vertices might not be ordered
     //if (sh->currow + deltarows > sh->maxrow) sh->maxrow = sh->currow + deltarows;
     //commented for #569
     //if (sh->currow > sh->maxrow) sh->maxrow = sh->currow;
@@ -261,7 +261,7 @@ void shift_cells_down(struct sheet * sh, int deltarows, int deltacols) {
 void shift_cells_right(struct sheet * sh, int deltarows, int deltacols) {
     int r, c;
     struct ent ** pp;
-    GraphSetUnordered();
+    GraphSetUnordered(); // just part of the cells are moved, so the list of vertices might not be ordered
 
     //commented for #569
     //if (sh->curcol + deltacols > sh->maxcol) sh->maxcol = sh->curcol + deltacols;
@@ -297,7 +297,7 @@ void shift_cells_right(struct sheet * sh, int deltarows, int deltacols) {
 void shift_cells_up(struct sheet * sh, int deltarows, int deltacols) {
     int r, c;
     struct ent ** pp;
-    GraphSetUnordered();
+    GraphSetUnordered(); // just part of the cells are moved, so the list of vertices might not be ordered
 
     for (r = sh->currow; r <= sh->maxrow; r++) {
         for (c = sh->curcol; c < sh->curcol + deltacols; c++) {
@@ -344,7 +344,7 @@ void shift_cells_up(struct sheet * sh, int deltarows, int deltacols) {
 void shift_cells_left(struct sheet * sh, int deltarows, int deltacols) {
     int r, c;
     struct ent ** pp;
-    GraphSetUnordered();
+    GraphSetUnordered(); // just part of the cells are moved, so the list of vertices might not be ordered
 
     for (c = sh->curcol; c <= sh->maxcol; c++) {
         for (r = sh->currow; r < sh->currow + deltarows; r++) {

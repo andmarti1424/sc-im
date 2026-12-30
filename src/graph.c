@@ -55,6 +55,45 @@
  *
  * \details NOTE: an orphan vertex represents an ent that has an enode
  * that's need to be evaluated, but do not depend in another cell.
+ *
+ * \details EXAMPLE: with B0 = A0*2, there are two vertices, and:
+ *   - B0->edges has A0:      what B0 needs
+ *   - A0->back_edges has B0: who uses A0
+ *
+ * \details SEARCH OF A VERTEX: the vertices are in a list ordered by sheet, row and
+ * column. There are also some levels of shortcuts (a skip list), and each level has
+ * about one of each 4 vertices of the previous one:
+ *
+ *     level 2:  A0 ----------------------> A16
+ *     level 1:  A0 -----> A5 ----> A9 ---> A16
+ *     list:     A0 A1 ... A5 A6 A7 A8 A9 ... A16
+ *
+ * To find A7: in level 2, A16 is after it, so we go down. In level 1 we move to A5,
+ * and A9 is after it, so we go down. In the list we go through A6, and get to A7.
+ * See last_vertex_before().
+ * The levels of each vertex are random, so there is nothing to rebalance. When some
+ * cells are moved and others are not, the list might not be ordered for a while, and
+ * the shortcuts are not used until the graph is rebuilt. See GraphSetUnordered().
+ *
+ * \details EVALUATION: a cell has to be evaluated after the ones it needs.
+ *   - EvalJustOneVertex: just a cell. All the others use it.
+ *       with rebuild_graph set, the edges of the cell are removed, and added again
+ *       while its formula is evaluated by eval() and seval(). That is how the graph is
+ *       built, so it must be set whenever the formula of a cell changes.
+ *       if it is not set, just the value is calculated.
+ *   - EvalAll: the entire graph. Used when a file is loaded, with RECALC, etc.
+ *   - EvalRange: a range, and everything that depends on it.
+ *   - EvalList: the cells that were pasted, and everything that depends on them.
+ *   - EvalEnts: the cells changed by undo or redo, and everything that depends on them.
+ *
+ * The last three follow the back_edges, and suppose that what those cells need is
+ * already evaluated. That is not the case when a file is loaded, so EvalAll is used.
+ * They work in two steps, so each cell is evaluated just once:
+ *   1. collect_dependents() adds to deps the cells to eval, dependents first.
+ *   2. eval_collected() evaluates them from the last one to the first one.
+ *
+ * \details Circular references: EvalAll never evaluates those cells, as what they need
+ * is never ready. In the others, "visited" avoids going through a cell twice.
  */
 
 #include <stdio.h>
@@ -591,6 +630,8 @@ int All_vertexs_of_edges_visited(struct edgeTag * e, int eval_visited) {
 
 /**
  * \brief Add to deps a vertex and everything that depends on it, dependents first
+ * \details A cell is added after all the ones that use it. So going through deps from the last one to the
+ * first one, each cell comes after the ones it needs. "visited" has to be cleared before the first call.
  * \return none
  */
 static void collect_dependents(vertexT * v) {
@@ -850,6 +891,12 @@ void EvalAll() {
 /**
  * \brief EvalBottomUp the entire dep graph
  * It operates bottom up.
+ * \details Go through the list of vertices, and eval the ones whose edges were all evaluated.
+ * Repeat that until no cell is evaluated. The ones that are part of a circular reference, or that
+ * depend on one of them, are never ready, so they are not evaluated and this ends anyway.
+ *
+ * Cells that depend on others that are before them in the list are all done in one pass. But if each one
+ * depends on the next one (A0 = A1, A1 = A2, etc.), just one of them is ready in each pass.
  * \return none
  */
 void EvalBottomUp() {
@@ -884,54 +931,8 @@ void EvalBottomUp() {
 
 
 /**
- * \brief EvalRange
- * \details Given a range of cells look up for their vertexs in the depgraph and Eval them.
- * It also handles the cells that depends on the range and reeval those as well.
- * \return none
- */
-void EvalRange(struct sheet * sh, int tlrow, int tlcol, int brrow, int brcol) {
-    if (session->cur_doc->loading) return;
-    extern struct ent_ptr * deps;
-    extern int dep_size;
-    int i, fa, fb, ga, gb, first, second;
-    struct ent * e, * f;
-
-    if (calc_order == BYROWS)
-        fa = tlrow, fb = brrow, ga = tlcol, gb = brcol;
-    else
-        fa = tlcol, fb = brcol, ga = tlrow, gb = brrow;
-
-    for (first = fa; first <= fb; first++) {
-        for (second = ga; second <= gb; second++) {
-            // eval the cell
-            e = *ATBL(sh, sh->tbl, calc_order == BYROWS ? first : second, calc_order == BYROWS ? second : first);
-
-            if (!e) continue;
-            if (e->expr) EvalJustOneVertex(sh, e, 0);
-
-            // eval the dependencies
-            markAllVerticesNotVisited(0);
-            if (deps != NULL) free(deps);
-            deps = NULL;
-            dep_size = 0;
-            ents_that_depends_on(sh, e);
-
-            for (i = 0; deps != NULL && i < deps->vf; i++) {
-                f = *ATBL(deps[i].sheet, deps[i].sheet->tbl, deps[i].vp->row, deps[i].vp->col);
-                if (f == NULL || ! f->expr) continue;
-                EvalJustOneVertex(deps[i].sheet, f, 0);
-            }
-            if (deps != NULL) free(deps);
-            deps = NULL;
-        }
-    }
-
-    return;
-}
-
-
-/**
  * \brief Eval what was added to deps with collect_dependents, and free it
+ * \details Each cell is evaluated once, and after the ones it needs.
  * \return none
  */
 static void eval_collected() {
@@ -943,6 +944,42 @@ static void eval_collected() {
     if (deps != NULL) free(deps);
     deps = NULL;
     dep_size = 0;
+    return;
+}
+
+
+/**
+ * \brief Eval a range of cells, and everything that depends on them
+ * \details Used when the content of the cells changes: a cell that is edited, FILL, fcopy, + and -, etc.
+ * First, all the cells to eval are collected. Then each one is evaluated just once, and after the ones it needs.
+ * If not, a formula like \@sum(A0:A999) would be evaluated 1000 times when those cells change.
+ * Edges are not updated here: that has to be done before, when the formula of a cell changes.
+ * \param[in] sh
+ * \param[in] tlrow
+ * \param[in] tlcol
+ * \param[in] brrow
+ * \param[in] brcol
+ * \return none
+ */
+void EvalRange(struct sheet * sh, int tlrow, int tlcol, int brrow, int brcol) {
+    if (session->cur_doc->loading || graph == NULL) return;
+    int r, c;
+
+    if (deps != NULL) free(deps);
+    deps = NULL;
+    dep_size = 0;
+
+    markAllVerticesNotVisited(0);
+    for (r = tlrow; r <= brrow; r++) {
+        for (c = tlcol; c <= brcol; c++) {
+            struct ent * e = *ATBL(sh, sh->tbl, r, c);
+            if (e == NULL) continue;
+            vertexT * v = getVertex(graph, sh, e, 0);
+            if (v != NULL) collect_dependents(v);
+            else if (e->expr) EvalJustOneVertex(sh, e, 0); // not in the graph: it does not depend on other cells
+        }
+    }
+    eval_collected();
     return;
 }
 
@@ -1010,32 +1047,12 @@ void EvalList(struct sheet * sh, struct ent_ptr * e_ori, int deltar, int deltac,
 
 
 /**
- * \brief EvalAllVertexs
- * \details Eval all vertexs of graph in the order that they were added
- * >>>>>   NO LONGER IN USE
- * \return none
- */
-void EvalAllVertexs() {
-    struct ent * p;
-    //(void) signal(SIGFPE, eval_fpe);
-    vertexT * temp = graph->vertices;
-    //int i = 0;
-    while (temp != NULL) {
-        //sc_debug("Evaluating cell %d %d: %d", temp->ent->row, temp->ent->col, ++i);
-        if ((p = *ATBL(temp->sheet, temp->sheet->tbl, temp->ent->row, temp->ent->col)) && p->expr)
-            EvalJustOneVertex(temp->sheet, p, 0);
-        temp = temp->next;
-    }
-    //(void) signal(SIGFPE, exit_app);
-}
-
-
-/**
  * \brief Evaluate just one vertex
+ * \details The cells that depend on it are not evaluated.
+ * \param[in] sh
  * \param[in] p
- * \param[in] i
- * \param[in] j
- * \param[in] rebuild_graph
+ * \param[in] rebuild_graph: if set, the edges of the cell are removed and added again. It has to be set
+ * if the formula changed. If not set, just the value is calculated
  * \return none
  */
 void EvalJustOneVertex(struct sheet * sh, struct ent * p, int rebuild_graph) {

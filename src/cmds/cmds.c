@@ -513,8 +513,8 @@ void copyent(struct ent * n, struct sheet * sh_p, struct ent * p, int dr, int dc
     n->cellerror = p->cellerror;
 
     if (special == 'c' && n->expr) {
-        // sc_debug("reeval in copyent");
-        EvalJustOneVertex(sh_p, n, 0);
+        // the formula is new, so its dependencies have to be added to the graph
+        EvalJustOneVertex(sh_p, n, 1);
     }
 
     n->flags |= is_changed;
@@ -2281,6 +2281,23 @@ int fsum(struct sheet * sh) {
 
 
 /**
+ * \brief Copy a formula to other cell, adjusting its references
+ * \param[in] sh
+ * \param[in] from
+ * \param[in] r row of the cell where it is copied
+ * \param[in] c column of the cell where it is copied
+ * \return none
+ */
+static void fcopy_cell(struct sheet * sh, struct ent * from, int r, int c) {
+    struct ent * to = lookat(sh, r, c);
+    copyent(to, sh, from, r - from->row, c - from->col, 0, 0, sh->maxrows, sh->maxcols, 'c');
+    // copyent also copies the position. with a wrong one, the cell is not found in the graph
+    to->row = r;
+    to->col = c;
+}
+
+
+/**
  * \brief fcopy()
  * \param[in] struct sheet * sh
  * \param[in] action
@@ -2288,7 +2305,6 @@ int fsum(struct sheet * sh) {
  */
 int fcopy(struct sheet * sh, char * action) {
     int r, ri, rf, c, ci, cf;
-    struct ent * pdest;
     struct ent * pact;
     int p = is_range_selected();
     struct srange * sr = NULL;
@@ -2353,16 +2369,14 @@ int fcopy(struct sheet * sh, char * action) {
         // copy first column down (old behavior), for backwards compatibility
         pact = *ATBL(sh, sh->tbl, ri, ci);
         for (r=ri+1; r<=rf; r++) {
-            pdest = lookat(sh, r, ci);
-            copyent(pdest, sh, pact, r - ri, 0, 0, 0, sh->maxrows, sh->maxcols, 'c');
+            fcopy_cell(sh, pact, r, ci);
         }
     } else if (! strcmp(action, "c") || ! strcmp(action, "columns")) {
         // copy all selected columns down
         for (c=ci; c<=cf; c++) {
             pact = *ATBL(sh, sh->tbl, ri, c);
             for (r=ri+1; r<=rf; r++) {
-                pdest = lookat(sh, r, c);
-                copyent(pdest, sh, pact, r - ri, 0, 0, 0, sh->maxrows, sh->maxcols, 'c');
+                fcopy_cell(sh, pact, r, c);
             }
         }
     } else if (! strcmp(action, "r") || ! strcmp(action, "rows")) {
@@ -2370,8 +2384,7 @@ int fcopy(struct sheet * sh, char * action) {
         for (r=ri; r<=rf; r++) {
             pact = *ATBL(sh, sh->tbl, r, ci);
             for (c=ci+1; c<=cf; c++) {
-                pdest = lookat(sh, r, c);
-                copyent(pdest, sh, pact, 0, c - ci, 0, 0, sh->maxrows, sh->maxcols, 'c');
+                fcopy_cell(sh, pact, r, c);
             }
         }
     } else if (! strcmp(action, "cells")) {
@@ -2379,8 +2392,7 @@ int fcopy(struct sheet * sh, char * action) {
         pact = *ATBL(sh, sh->tbl, ri, ci);
         for (r=ri; r<=rf; r++) {
             for(c=(r==ri?ci+1:ci); c<=cf; c++) {
-                pdest = lookat(sh, r, c);
-                copyent(pdest, sh, pact, r - ri, c - ci, 0, 0, sh->maxrows, sh->maxcols, 'c');
+                fcopy_cell(sh, pact, r, c);
             }
         }
     }

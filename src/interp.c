@@ -366,6 +366,9 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
         if (minc>maxc) c = maxc, maxc = minc, minc = c;
 
         struct sheet * range_sh = e->e.o.left->e.r.left.sheet ? e->e.o.left->e.r.left.sheet : sh;
+        // the edges to the cells of the range are added just when the graph is being built, as checking all of
+        // them takes long in big ranges. but if a limit is an expression, the range could change in each evaluation
+        int add_edges = rebuild_graph || e->e.o.left->e.r.left.expr != NULL || e->e.o.left->e.r.right.expr != NULL;
         for (row=minr; ent != NULL && row <= maxr; row++) {
             for (col=minc; col <= maxc; col++) {
                 if (range_sh == sh && ent->row == row && ent->col == col) {
@@ -373,7 +376,8 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
                     cellerror = CELLERROR;
                     return (double) 0;
                 }
-                GraphAddEdge(getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1), getVertex(graph, range_sh, lookat(range_sh, row, col), 1));
+                if (add_edges)
+                    GraphAddEdge(getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1), getVertex(graph, range_sh, lookat(range_sh, row, col), 1));
             }
         }
 

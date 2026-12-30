@@ -543,11 +543,13 @@ command:
                                        struct roman * roman = session->cur_doc;
                                        struct sheet * sh = roman->cur_sh;
                                        deletecol(sh, $2, 1);
+                                       rebuild_graph_and_eval(); // as it is done when using the keyboard
                                      }
     |    S_DELETEROW NUMBER          {
                                        struct roman * roman = session->cur_doc;
                                        struct sheet * sh = roman->cur_sh;
                                        deleterow(sh, $2, 1);
+                                       rebuild_graph_and_eval(); // as it is done when using the keyboard
                                      }
 
 /* added for sc-im */

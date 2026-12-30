@@ -22,6 +22,13 @@ this could allow future use of registers to copy to and paste from.
 
 
 *********
+v0.8.7
+12/30/2026:
+            Fix formulas copied with :fcopy that were not recalculated when the cells they depend on changed.
+            FILL, fcopy, + and - over a range evaluate each dependent cell just once. It is much faster with big ranges.
+            Removed EvalAllVertexs. Added comments about the graph and the evaluation.
+            Added test44.
+
 v0.8.6
 12/29/2026:
             Fix sc.a2colrow in Lua scripts: it returned wrong values with uppercase letters (issue 970), and crashed with long or nil arguments.
