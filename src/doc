@@ -1844,6 +1844,16 @@ Commands for handling cell content:
         You can use this for simple table lookups. See also @sval below.
         =@nval("B", 0);     would output the same as   =B0
 
+    @nval("{sheet}","{se}",{expr})
+        The same, but for a cell of other sheet. String expression {sheet}
+        must evaluate to the name of the sheet, so it can also be taken from
+        a cell. If there is no sheet with that name, the result is @ref. The
+        name is just a text: it is not updated if the sheet is renamed.
+
+        Example:
+            =@nval("Sheet2", "B", 0)
+            =@nval(A0, "B", 0)     A0 has the name of the sheet
+
     @eqs("{se1}","{se2}")
         Return 1 if string expressions {se1} and {se2} have the same value, 0
         otherwise.
@@ -1954,6 +1964,9 @@ Commands for handling cell content:
         must evaluate to a row number (0 - 199).  If {se} or {e} is out of
         bounds, or the cell has no string value, the result is the null
         string.
+
+    @sval("{sheet}","{se}",{expr})
+        The same, but for a cell of other sheet. See @nval above.
 
     @set8bit("{se}")
         Return the string "{se}" with 8th bit set.
@@ -2406,7 +2419,9 @@ Commands for handling cell content:
     @EXT ({expr},{expr})
     @LUA ({expr},{expr})
     @NVAL ({expr},{expr})
+    @NVAL ({expr},{expr},{expr})
     @SVAL ({expr},{expr})
+    @SVAL ({expr},{expr},{expr})
     @REPLACE ({expr},{expr},{expr})
     @SUBSTR ({expr},{expr},{expr})
     FNUMBER

@@ -24,6 +24,8 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/30/2026:
+            @nval and @sval accept the name of a sheet: @nval("Sheet2","B",0) (issue 967)
+
             Deleting cells with x or dd evaluates just what depends on them, so @lua and @ext of other cells are not run (issue 866)
             Fix wrong values in formulas with conditions (@if, ?:, &, |) when they start to use other cells
             Fix formulas that were lost when redoing the deletion of a cell of their range

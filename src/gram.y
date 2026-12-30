@@ -1438,8 +1438,12 @@ term:   var                       {
         | '@' K_LASTCOL           { $$ = new(LASTCOL, ENULL, ENULL);}
         | '@' K_NVAL '(' e ',' e ')'
                                   { $$ = new(NVAL, $4, $6); }
+        | '@' K_NVAL '(' e ',' e ',' e ')'
+                                  { $$ = new(NVAL, $4, new(',', $6, $8)); }
         | '@' K_SVAL '(' e ',' e ')'
                                   { $$ = new(SVAL, $4, $6); }
+        | '@' K_SVAL '(' e ',' e ',' e ')'
+                                  { $$ = new(SVAL, $4, new(',', $6, $8)); }
         | '@' K_REPLACE '(' e ',' e ',' e ')'
                                   { $$ = new(REPLACE, $4, new(',', $6, $8)); }
 

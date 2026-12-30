@@ -62,7 +62,7 @@ double doston(char * s);
 int    doslen(char * s);
 double doeqs(char * s1, char * s2);
 struct ent * dogetent(int r, int c);
-double donval(struct sheet * sh, char * colstr, double rowdoub);
+double donval(struct ent * ep);
 double dolmax(struct sheet * sh, struct ent * e, struct enode * ep);
 double dolmin(struct sheet * sh, struct ent * e, struct enode * ep);
 char * docat(char * s1, char * s2);

@@ -792,17 +792,12 @@ double doeqs(char * s1, char * s2) {
 
 
 /**
- * \brief donval()
- * \details Given a string representing a column name and a value which is a
- * column number, return the selected cell's numeric value, if any.
- * \param[in] struct sheet * sh
- * \param[in] colstr
- * \param[in] rowdoub
- * \return double
+ * \brief Number of the cell selected by @nval
+ * \param[in] ep cell, or NULL if it is out of range
+ * \return double. 0 if the cell has no number
  */
-double donval(struct sheet * sh, char * colstr, double rowdoub) {
-    struct ent * ep;
-    return (((ep = getent(sh, colstr, rowdoub, 0)) && ((ep->flags) & is_valid)) ? (ep->v) : (double)0);
+double donval(struct ent * ep) {
+    return ep && ep->flags & is_valid ? ep->v : (double) 0;
 }
 
 

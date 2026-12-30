@@ -77,6 +77,7 @@
 #endif
 #include "lex.h"     // for atocol
 #include "function.h"
+#include "sheet.h"
 #include "interp.h"
 #include "utils/string.h"
 #include "trigger.h"
@@ -119,6 +120,49 @@ int    cellerror = CELLOK;    /**< is there an error in this cell */
 struct go_save gs = { .g_type = G_NONE }; /* Use this structure to save the last 'g' command */
 
 /***********************************************************************************************/
+
+/**
+ * \brief Get the cell that @nval and @sval refer to
+ * \details The arguments are the column and the row, or the sheet, the column and the row. The cell is added
+ * to the graph. It can be other each time, so that does not depend on rebuild_graph.
+ * \param[in] sh sheet of the formula. It is also the one of the cell if there are just two arguments
+ * \param[in] ent cell of the formula, or NULL
+ * \param[in] e @nval or @sval
+ * \param[in] rebuild_graph
+ * \return the cell. NULL if it is out of range, or if there is an error
+ */
+static struct ent * cell_by_name(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_graph) {
+    struct sheet * cell_sh = sh;
+    struct enode * col = e->e.o.left, * row = e->e.o.right;
+    if (ent && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);
+
+    if (row->op == ',') {
+        char * name = seval(sh, ent, col, rebuild_graph);
+        cell_sh = search_sheet(session->cur_doc, name);
+        if (name) scxfree(name);
+        col = row->e.o.left;
+        row = row->e.o.right;
+    }
+
+    char * colstr = seval(sh, ent, col, rebuild_graph);
+    double rowdoub = eval(sh, ent, row, rebuild_graph);
+    if (cell_sh == NULL) { // the formula is kept, as the sheet could be created later
+        if (colstr) scxfree(colstr);
+        cellerror = CELLREF;
+        return NULL;
+    }
+
+    struct ent * ep = getent(cell_sh, colstr, rowdoub, 1); // colstr is freed here
+    if (ent == NULL || ep == NULL) return ep;
+    if (cell_sh == sh && ep->row == ent->row && ep->col == ent->col) {
+        sc_error("Circular reference in %s (cell %s%d)", e->op == NVAL ? "eval" : "seval", coltoa(ep->col), ep->row);
+        cellerror = CELLERROR;
+        return NULL;
+    }
+    GraphAddEdge(getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1), getVertex(graph, cell_sh, ep, 1));
+    return ep;
+}
+
 
 /**
  * \brief eval()
@@ -530,16 +574,7 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
     case LMIN:   return dolmin(sh, ent, e);
 
     case NVAL:
-                 if (ent && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);
-                 char * s = seval(sh, ent, e->e.o.left, rebuild_graph);
-                 if (! s) { return (double) (0); }
-                 char * sf = calloc(strlen(s)+1, sizeof(char));
-                 strcpy(sf, s);
-                 double n = eval(sh, ent, e->e.o.right, rebuild_graph);
-                 struct ent * ep = getent(sh, sf, n, 1);
-                 if (! ep) { free(s); return (double) (0); }
-                 if (ent && ep) GraphAddEdge(getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1), getVertex(graph, sh, ep, 1));
-                 return donval(sh, s, n);
+                 return donval(cell_by_name(sh, ent, e, rebuild_graph));
 
     case MYROW:
                  // if @myrow is called before EvallJustOneVertex
@@ -782,20 +817,8 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
                  if (rebuild_graph && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);
                  return NULL;
 
-    case SVAL: {
-                 if (ent && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);
-                 char * colstr = seval(sh, ent, se->e.o.left, rebuild_graph);
-                 double rowdoub = eval(sh, ent, se->e.o.right, rebuild_graph);
-                 struct ent * ep = getent(sh, colstr, rowdoub, 1); // colstr is freed here
-                 if (ent && ep == ent) {
-                     sc_error("Circular reference in seval (cell %s%d)", coltoa(ep->col), ep->row);
-                     cellerror = CELLERROR;
-                     return (NULL);
-                 }
-                 // the cell that is read can be other each time, so this does not depend on rebuild_graph
-                 if (ent && ep) GraphAddEdge(getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1), getVertex(graph, sh, ep, 1));
-                 return (dosval(ep));
-    }
+    case SVAL:
+                 return dosval(cell_by_name(sh, ent, se, rebuild_graph));
 
     case REPLACE:
                  if (rebuild_graph && getVertex(graph, sh, ent, 0) == NULL) GraphAddVertex(graph, sh, ent);
@@ -875,7 +898,7 @@ struct ent * getent(struct sheet * sh, char * colstr, double rowdoub, int alloc)
         && (col < sh->maxcols)) {                   /* in range */
             if (alloc) p = lookat(sh, row, col);
             else p = *ATBL(sh, sh->tbl, row, col);
-            if ((p != NULL) && p->cellerror) cellerror = CELLINVALID;
+            if ((p != NULL) && p->cellerror) cellerror = p->cellerror == CELLREF ? CELLREF : CELLINVALID;
     }
     scxfree(colstr);
     return (p);
@@ -2677,8 +2700,8 @@ void decompile(struct enode *e, int priority) {
     case FV:    three_arg("@fv(", e); break;
     case PV:    three_arg("@pv(", e); break;
     case PMT:   three_arg("@pmt(", e); break;
-    case NVAL:  two_arg("@nval(", e); break;
-    case SVAL:  two_arg("@sval(", e); break;
+    case NVAL:  e->e.o.right->op == ',' ? three_arg("@nval(", e) : two_arg("@nval(", e); break;
+    case SVAL:  e->e.o.right->op == ',' ? three_arg("@sval(", e) : two_arg("@sval(", e); break;
     case EXT:   two_arg("@ext(", e); break;
     case EVALUATE: one_arg("@evaluate(", e); break;
     case SEVALUATE: one_arg("@sevaluate(", e); break;
