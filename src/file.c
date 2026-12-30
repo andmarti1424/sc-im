@@ -1203,6 +1203,49 @@ static char * next_csv_field(char ** pos, char d) {
 
 
 /**
+ * \brief Set the text of a cell when importing a file
+ * \details The command is built in line, as it has no limit of length
+ * \param[in] r
+ * \param[in] c
+ * \param[in] text it can have double quotes
+ * \return none
+ */
+void import_text(int r, int c, const char * text) {
+    linelim = 0;
+    line_add_str("label ");
+    line_add_str(v_name(r, c));
+    line_add_str("=\"");
+    for (; *text != '\0'; text++) {
+        if (*text == '"') line_add_char('\\'); // that is how they are kept in the cells
+        line_add_char(*text);
+    }
+    line_add_char('"');
+    linelim = 0;
+    yyparse();
+    linelim = -1;
+}
+
+
+/**
+ * \brief Set the number or the numeric formula of a cell when importing a file
+ * \param[in] r
+ * \param[in] c
+ * \param[in] number as it is written in the file, so it does not lose digits
+ * \return none
+ */
+void import_number(int r, int c, const char * number) {
+    linelim = 0;
+    line_add_str("let ");
+    line_add_str(v_name(r, c));
+    line_add_char('=');
+    line_add_str(number);
+    linelim = 0;
+    yyparse();
+    linelim = -1;
+}
+
+
+/**
  * \brief Import csv to sc
  * \param[in] fname file name
  * \param[in] d = delim character
@@ -1240,26 +1283,8 @@ int import_csv(char * fname, char d) {
             char * field = next_csv_field(&pos, d);
 
             if (*field != '\0') {
-                // the command is built in line, as it has no limit of length
-                linelim = 0;
-                if (isnumeric(field) && ! get_conf_int("import_delimited_to_text")) {
-                    line_add_str("let ");
-                    line_add_str(v_name(r, c));
-                    line_add_char('=');
-                    line_add_str(field);
-                } else {
-                    line_add_str("label ");
-                    line_add_str(v_name(r, c));
-                    line_add_str("=\"");
-                    for (; *field != '\0'; field++) {
-                        if (*field == '"') line_add_char('\\'); // that is how they are kept in the cells
-                        line_add_char(*field);
-                    }
-                    line_add_char('"');
-                }
-                linelim = 0;
-                yyparse();
-                linelim = -1;
+                if (isnumeric(field) && ! get_conf_int("import_delimited_to_text")) import_number(r, c, field);
+                else import_text(r, c, field);
             }
             if (++c > cf) cf = c;
         }

@@ -65,6 +65,8 @@
 #include "../interp.h"
 #include "../utils/string.h"
 #include "../utils/serial_date.h"
+#include "../file.h"
+#include "../xmalloc.h" // for scxfree
 
 extern struct session * session;
 
@@ -75,298 +77,349 @@ extern struct session * session;
 #include "xlsx.h"
 
 /**
- * \brief TODO Document get_xlsx_string()
- *
- * \details This function takes the DOM of the sharedStrings file
- * and based on position, it returns the according string. Note
- * that 0 is the first string.
- *
- * \param[in] doc
- * \param[in] pos
- *
- * \return none
+ * \brief Get the first child of a node, or its next one, with a name
+ * \param[in] node node where the search starts. It is included
+ * \param[in] name
+ * \return node, or NULL if there is not any
  */
+static xmlNode * find_node(xmlNode * node, const char * name) {
+    for (; node != NULL; node = node->next)
+        if (node->type == XML_ELEMENT_NODE && ! strcmp((char *) node->name, name)) return node;
+    return NULL;
+}
 
-char * get_xlsx_string(xmlDocPtr doc, int pos) {
-    xmlNode * cur_node = xmlDocGetRootElement(doc)->xmlChildrenNode;
-    xmlNode * father;
-    char * result = NULL;
 
-    while (pos--) cur_node = cur_node->next;
-
-    father = cur_node;
-    cur_node = father->xmlChildrenNode;
-
-    while (father != NULL) {  // traverse children
-        while (cur_node != NULL) {  // traverse relatives
-            if ( ! xmlStrcmp(cur_node->name, (const xmlChar *) "t")
-                && cur_node->xmlChildrenNode != NULL
-                && cur_node->xmlChildrenNode->content != NULL
-               ) {
-                result = (char *) cur_node->xmlChildrenNode->content;
-                //sc_debug("%s %s", cur_node->name, result);
-                return result;
-            }
-            cur_node = cur_node->next;
-        }
-
-        father = father->xmlChildrenNode;
-        if (father != NULL) cur_node = father->xmlChildrenNode;
+/**
+ * \brief Get the text of a cell, or of a shared string
+ * \details If it has several formats, it is split in parts, and each one has its text: <r><t>ne</t></r><r><t>gro</t></r>
+ * \param[in] node si or is
+ * \return the text, that has to be freed with xmlFree
+ */
+static char * get_xlsx_text(xmlNode * node) {
+    xmlChar * text = xmlStrdup((const xmlChar *) "");
+    xmlNode * child, * t;
+    for (child = node == NULL ? NULL : node->children; child != NULL; child = child->next) {
+        t = NULL;
+        if (child->type != XML_ELEMENT_NODE) continue;
+        if (! strcmp((char *) child->name, "t")) t = child;
+        else if (! strcmp((char *) child->name, "r")) t = find_node(child->children, "t");
+        if (t == NULL) continue;
+        xmlChar * part = xmlNodeGetContent(t);
+        text = xmlStrcat(text, part);
+        xmlFree(part);
     }
-
-    return result;
+    clean_carrier((char *) text); // we handle padding
+    return (char *) text;
 }
 
-/*
- * this functions takes the DOM of the styles file
- * and based on a position, it returns the according numFmtId
- * IMPORTANT: note that 0 is the first "xf".
- */
+
 /**
- * \brief TODO Document get_xlsx_styles
- *
- * \details This function takes the DOM of the styles file
- * and mased on position, it returns the according numFmtId.
- * IMPORTANT: Note that 0 is the first "xf".
- *
- * \param[in] doc_styles
- * \param[in] pos
- *
- * \return none
+ * \brief Get the id of the number format of a style
+ * \param[in] doc_styles DOM of the styles file
+ * \param[in] pos number of style. 0 is the first "xf"
+ * \return the id. -1 if there is not any
  */
+static int get_xlsx_format_id(xmlDocPtr doc_styles, int pos) {
+    if (doc_styles == NULL || xmlDocGetRootElement(doc_styles) == NULL) return -1;
+    xmlNode * node = find_node(xmlDocGetRootElement(doc_styles)->children, "cellXfs");
+    if (node != NULL) node = find_node(node->children, "xf");
+    while (node != NULL && pos-- > 0) node = find_node(node->next, "xf");
+    if (node == NULL) return -1;
 
-char * get_xlsx_styles(xmlDocPtr doc_styles, int pos) {
-    // we go forward up to styles data
-    xmlNode * cur_node = xmlDocGetRootElement(doc_styles)->xmlChildrenNode;
-    while (cur_node != NULL && !(cur_node->type == XML_ELEMENT_NODE && !strcmp((char *) cur_node->name, "cellXfs")))
-        cur_node = cur_node->next;
-
-    cur_node = cur_node->xmlChildrenNode;
-    // we go forward up to desidered numFmtId
-    while (pos--) cur_node = cur_node->next;
-    char * id = (char *) xmlGetProp(cur_node, (xmlChar *) "numFmtId");
-    return id;
+    char * id = (char *) xmlGetProp(node, (xmlChar *) "numFmtId");
+    int n = id == NULL ? -1 : atoi(id);
+    xmlFree(id);
+    return n;
 }
 
+
 /**
- * \brief get_xlsx_number_format_by_id()
- * \param[in] doc_styles
+ * \brief Get the code of a number format that is not one of the predefined ones
+ * \param[in] doc_styles DOM of the styles file
  * \param[in] id
- * \return none
+ * \return the code, that has to be freed with xmlFree. NULL if there is not any
  */
-char * get_xlsx_number_format_by_id(xmlDocPtr doc_styles, int id) {
-    if (doc_styles == NULL)
-        return NULL;
-
-    // we go forward up to numFmts section
-    xmlNode * cur_node = xmlDocGetRootElement(doc_styles)->xmlChildrenNode;
-    //while (cur_node != NULL && !(cur_node->type == XML_ELEMENT_NODE && !strcmp((char *) cur_node->name, "numFmts")))
-    while ((cur_node != NULL) && !(cur_node->type == XML_ELEMENT_NODE &&
-            (!strcmp((char *) cur_node->name, "numFmts") || !strcmp((char *) cur_node->name, "cellStyleXfs") ||
-            !strcmp((char *) cur_node->name, "cellXfs"))))
-        cur_node = cur_node->next;
-
-    cur_node = cur_node->xmlChildrenNode;
-    // we go forward up to desidered format
-    char * idFile = (char *) xmlGetProp(cur_node, (xmlChar *) "numFmtId");
-    while (idFile && atoi(idFile) != id) {
-        cur_node = cur_node->next;
-        free(idFile);
-        idFile = (char *) xmlGetProp(cur_node, (xmlChar *) "numFmtId");
+static char * get_xlsx_format_code(xmlDocPtr doc_styles, int id) {
+    xmlNode * node = find_node(xmlDocGetRootElement(doc_styles)->children, "numFmts");
+    if (node != NULL) node = find_node(node->children, "numFmt");
+    for (; node != NULL; node = find_node(node->next, "numFmt")) {
+        char * node_id = (char *) xmlGetProp(node, (xmlChar *) "numFmtId");
+        int found = node_id != NULL && atoi(node_id) == id;
+        xmlFree(node_id);
+        if (found) return (char *) xmlGetProp(node, (xmlChar *) "formatCode");
     }
-
-    if (idFile && atoi(idFile) == id) {
-        free(idFile);
-        return (char *) xmlGetProp(cur_node, (xmlChar *) "formatCode");
-    } else {
-        free(idFile);
-        return NULL;
-    }
+    return NULL;
 }
 
+
+#define HAS_DATE 1
+#define HAS_TIME 2
+
 /**
- * \brief TODO Document get_sheet_data()
- *
+ * \brief Convert the code of a number format to a format of strftime, if it is a date or a time
+ * \details Ex: yyyy-mm-dd hh:mm:ss is "%Y-%m-%d %H:%M:%S". Dates with "/" are always shown as "%d/%m/%Y"
+ * \param[in] code
+ * \param[out] out
+ * \param[in] size of out
+ * \return HAS_DATE, HAS_TIME, both of them, or 0 if it is the format of a number
+ */
+static int xlsx_code_to_strftime(const char * code, char * out, size_t size) {
+    const char * p = code, * q;
+    int type = 0, slash = 0, seconds = 0, after_hour = 0;
+    size_t len = 0;
+    int ampm = strcasestr(code, "AM/PM") != NULL || strcasestr(code, "A/P") != NULL;
+    out[0] = '\0';
+
+    // just the first section is used: the others are for negative numbers, zeros and texts
+    while (*p != '\0' && *p != ';' && len + 8 < size) {
+        const char * add = NULL;
+        int n = 1;
+        char ch = tolower((unsigned char) *p);
+
+        if (*p == '"') {                                       // text between quotes
+            for (p++; *p != '\0' && *p != '"' && len + 8 < size; p++) {
+                if (*p == '%') out[len++] = '%';
+                out[len++] = *p;
+            }
+            if (*p == '"') p++;
+            continue;
+        } else if (*p == '\\' && p[1] != '\0') {               // the next character is a text
+            if (p[1] == '%') out[len++] = '%';
+            out[len++] = p[1];
+            p += 2;
+            continue;
+        } else if ((*p == '_' || *p == '*') && p[1] != '\0') { // space, or fill
+            p += 2;
+            continue;
+        } else if (*p == '[') {                                // color, language, or a time that can be more than a day
+            if (p[1] != '\0' && strchr("hms", tolower((unsigned char) p[1])) != NULL && (p[2] == ']' || p[2] == p[1])) return 0;
+            while (*p != '\0' && *p != ']') p++;
+            if (*p == ']') p++;
+            continue;
+        } else if (! strncasecmp(p, "AM/PM", 5)) {
+            add = "%p";
+            n = 5;
+        } else if (! strncasecmp(p, "A/P", 3)) {
+            add = "%p";
+            n = 3;
+        } else if (strchr("ymdhs", ch) != NULL) {
+            while (tolower((unsigned char) p[n]) == ch) n++;
+            if (ch == 'm') { // month, or minutes if it is after the hour, or before the seconds
+                for (q = p + n; *q != '\0' && strchr(":. ", *q) != NULL; q++);
+                if (n < 3 && (after_hour || tolower((unsigned char) *q) == 's')) ch = 'i';
+            }
+            add = ch == 'y' ? (n > 2 ? "%Y" : "%y") :
+                  ch == 'm' ? (n > 3 ? "%B" : n == 3 ? "%b" : "%m") :
+                  ch == 'd' ? (n > 3 ? "%A" : n == 3 ? "%a" : "%d") :
+                  ch == 'h' ? (ampm ? "%I" : "%H") :
+                  ch == 'i' ? "%M" : "%S";
+            type |= strchr("ymd", ch) != NULL ? HAS_DATE : HAS_TIME;
+            after_hour = ch == 'h';
+            if (ch == 's') {
+                seconds = 1;
+                if (p[n] == '.' && p[n+1] == '0') for (n++; p[n] == '0'; n++); // parts of a second are not shown
+            }
+        } else {
+            if (*p == '/') slash = 1;
+            if (*p == '%') out[len++] = '%';
+            out[len++] = *p;
+        }
+        if (add != NULL) {
+            strcpy(out + len, add);
+            len += strlen(add);
+        }
+        p += n;
+    }
+    out[len] = '\0';
+    if (type & HAS_DATE && slash)
+        snprintf(out, size, "%%d/%%m/%%Y%s", ! (type & HAS_TIME) ? "" : seconds ? " %H:%M:%S" : " %H:%M");
+    return type;
+}
+
+
+/**
+ * \brief Get the format of a date or time
+ * \param[in] doc_styles DOM of the styles file
+ * \param[in] style number of style of the cell
+ * \param[out] out format of strftime
+ * \param[in] size of out
+ * \return see xlsx_code_to_strftime()
+ */
+static int get_xlsx_date_format(xmlDocPtr doc_styles, int style, char * out, size_t size) {
+    int id = get_xlsx_format_id(doc_styles, style), type = 0;
+    char * code;
+    if (id > 13 && id < 18) {
+        snprintf(out, size, "%%d/%%m/%%Y");
+        return HAS_DATE;
+    } else if (id > 17 && id < 22) {
+        snprintf(out, size, "%%H:%%M:%%S");
+        return HAS_TIME;
+    } else if (id == 22) {
+        snprintf(out, size, "%%d/%%m/%%Y %%H:%%M");
+        return HAS_DATE | HAS_TIME;
+    } else if (id > 0 && (code = get_xlsx_format_code(doc_styles, id)) != NULL) {
+        type = xlsx_code_to_strftime(code, out, size);
+        xmlFree(code);
+    }
+    return type;
+}
+
+
+/**
+ * \brief Import the formula of a cell
+ * \param[in] r
+ * \param[in] c
+ * \param[in] formula
+ * \return none
+ */
+static void import_xlsx_formula(int r, int c, const char * formula) {
+    // we take some excel common function and adds a @ to them
+    // we replace count sum avg with @count, @sum, @prod, @avg, @min, @max
+    static const char * functions[][2] = {
+        { "COUNT", "@COUNT" }, { "SUM", "@SUM" }, { "PRODUCT", "@PROD" }, { "AVERAGE", "@AVG" },
+        { "MIN", "@MIN" }, { "MAX", "@MAX" }, { "ABS", "@ABS" }, { "STDEV", "@STDDEV" }
+    };
+    int i;
+    // work on a copy: the text gets longer than the one in the xml
+    char * strf = strdup(formula);
+    uppercase(strf);
+    for (i = 0; i < (int) (sizeof(functions) / sizeof(functions[0])); i++) {
+        char * aux = str_replace(strf, functions[i][0], functions[i][1]);
+        free(strf);
+        strf = aux;
+    }
+    // we send the formula to the interpreter and hope to resolve it!
+    import_number(r, c, strf);
+    free(strf);
+}
+
+
+/**
+ * \brief Import the cells of a sheet
  * \details This function takes the sheetfile DOM and builds the tbl
  * spreadsheet (sc-im format)
- *
+ * \param[in] doc
+ * \param[in] doc_strings NULL if the file has not any
+ * \param[in] doc_styles
  * \return none
  */
 
 void get_sheet_data(xmlDocPtr doc, xmlDocPtr doc_strings, xmlDocPtr doc_styles) {
-    struct roman * roman = session->cur_doc;
-    struct sheet * sh = roman->cur_sh;
-    xmlNode * cur_node = xmlDocGetRootElement(doc)->xmlChildrenNode;
-    xmlNode * child_node = NULL;
-    wchar_t line_interp[FBUFLEN] = L"";
-    int r, c;
+    struct sheet * sh = session->cur_doc->cur_sh;
+    xmlNode * node, * row, * cell;
+    xmlNode ** strings = NULL; // shared strings, by its number
+    int n_strings = 0, size = 0;
+    int r = 0, c;
+
+    if (xmlDocGetRootElement(doc) == NULL) return;
+    if (doc_strings != NULL && xmlDocGetRootElement(doc_strings) != NULL)
+        for (node = find_node(xmlDocGetRootElement(doc_strings)->children, "si"); node != NULL; node = find_node(node->next, "si")) {
+            if (n_strings == size) {
+                size = size ? size * 2 : 256;
+                strings = (xmlNode **) scxrealloc((char *) strings, size * sizeof(xmlNode *));
+            }
+            strings[n_strings++] = node;
+        }
 
     // we go forward up to sheet data
-    while (cur_node != NULL && !(cur_node->type == XML_ELEMENT_NODE && !strcmp((char *) cur_node->name, "sheetData")))
-        cur_node = cur_node->next;
+    node = find_node(xmlDocGetRootElement(doc)->children, "sheetData");
+    for (row = node == NULL ? NULL : find_node(node->children, "row"); row != NULL; row = find_node(row->next, "row")) {
+        // the position of the rows and the cells is optional. without it, they are after the previous one
+        char * pos = (char *) xmlGetProp(row, (xmlChar *) "r");
+        r = pos != NULL ? atoi(pos) : r + 1;
+        xmlFree(pos);
 
-    cur_node = cur_node->xmlChildrenNode;       // this is sheetdata
-    while (cur_node != NULL) {
-        child_node = cur_node->xmlChildrenNode; // these are rows
-        while (child_node != NULL) {            // these are cols
+        c = -1;
+        for (cell = find_node(row->children, "c"); cell != NULL; cell = find_node(cell->next, "c")) {
+            pos = (char *) xmlGetProp(cell, (xmlChar *) "r");
+            c = pos != NULL ? atocol(pos, strcspn(pos, "0123456789")) : c + 1;
+            xmlFree(pos);
 
-            // We get r y c
-            char * row = (char *) xmlGetProp(cur_node, (xmlChar *) "r");
-            r = atoi(row);
-            char * col = (char *) xmlGetProp(child_node, (xmlChar *) "r");
-            while (isdigit(col[strlen(col)-1])) col[strlen(col)-1]='\0';
-            c = atocol(col, strlen(col));
+            char * type = (char *) xmlGetProp(cell, (xmlChar *) "t");
+            char * style = (char *) xmlGetProp(cell, (xmlChar *) "s");
+            xmlNode * f = find_node(cell->children, "f");
+            xmlNode * v = find_node(cell->children, "v");
+            char * formula = f == NULL ? NULL : (char *) xmlNodeGetContent(f);
+            char * value = v == NULL ? NULL : (char *) xmlNodeGetContent(v);
+            char * text = NULL;
+            char date_format[BUFFERSIZE];
+            int is_date;
+            if (type == NULL) type = (char *) xmlStrdup((const xmlChar *) "n");
 
-            char * s = (char *) xmlGetProp(child_node, (xmlChar *) "t"); // type
-            char * style = NULL;
-            style = (char *) xmlGetProp(child_node, (xmlChar *) "s");    // style
-            char * fmtId = style == NULL ? NULL : get_xlsx_styles(doc_styles, atoi(style)); // numfmtId by style number
-            char * numberFmt = NULL;
-            char * shared = NULL;
-            int i_fmtid = -1;
-            if (fmtId != NULL) {
-                i_fmtid = atoi(fmtId);
-                if (i_fmtid != 0) numberFmt = get_xlsx_number_format_by_id(doc_styles, i_fmtid);
+            // what is empty is the same as what does not exist
+            if (formula != NULL && formula[0] == '\0') {
+                xmlFree(formula);
+                formula = NULL;
+            }
+            if (value != NULL && value[0] == '\0') {
+                xmlFree(value);
+                value = NULL;
+            }
+            // dont handle shared formulas right now
+            if (formula != NULL && xmlHasProp(f, (xmlChar *) "t")) {
+                char * shared = (char *) xmlGetProp(f, (xmlChar *) "t");
+                if (! strcmp(shared, "shared")) {
+                    xmlFree(formula);
+                    formula = NULL;
+                }
+                xmlFree(shared);
             }
 
-            // try to handle custom formats
-            if (i_fmtid == 278 || i_fmtid == 185 ||
-                i_fmtid == 196 || i_fmtid == 217 || i_fmtid == 326 ||
-                i_fmtid == 100 || (i_fmtid > 163 && i_fmtid < 181)) {
-                char * strFormatCode = NULL;
-                strFormatCode = get_xlsx_number_format_by_id(doc_styles, i_fmtid);
-                if (strFormatCode != NULL && ! strcmp(strFormatCode, "General")) i_fmtid = 0;
-                else if (strFormatCode != NULL && str_in_str(strFormatCode, "/") != -1) i_fmtid = 14;
-                xmlFree(strFormatCode);
-            }
+            if (! strcmp(type, "s")) {                // shared string
+                int n = value == NULL ? -1 : atoi(value);
+                if (n >= 0 && n < n_strings) text = get_xlsx_text(strings[n]);
 
-            // string
-            if ( s != NULL && ! strcmp(s, "s") ) {
-                char * st = NULL;
-                char * strvalue = NULL;
-                if (child_node->xmlChildrenNode != NULL)
-                    strvalue =  get_xlsx_string(doc_strings, atoi((char *) child_node-> xmlChildrenNode-> xmlChildrenNode->content));
-                if (strvalue != NULL && strvalue[0] != '\0') {
-                    st = str_replace (strvalue, "\"", "''");
-                    clean_carrier(st); // we handle padding
-                    swprintf(line_interp, FBUFLEN, L"label %s%d=\"%s\"", coltoa(c), r, st);
-                    send_to_interp(line_interp);
-                    free(st);
-                }
+            } else if (! strcmp(type, "inlineStr")) { // text in the cell
+                text = get_xlsx_text(find_node(cell->children, "is"));
 
-            // inlinestring
-            } else if ( s != NULL && ! strcmp(s, "inlineStr") ) {
-                char * st = NULL;
-                char * strvalue = NULL;
-                if (child_node->xmlChildrenNode != NULL)
-                    strvalue = (char *) child_node->xmlChildrenNode->xmlChildrenNode->xmlChildrenNode->content;
-                if (strvalue != NULL && strvalue[0] != '\0') {
-                    st = str_replace (strvalue, "\"", "''");
-                    clean_carrier(st); // we handle padding
-                    swprintf(line_interp, FBUFLEN, L"label %s%d=\"%s\"", coltoa(c), r, st);
-                    send_to_interp(line_interp);
-                    free(st);
-                }
+            } else if (! strcmp(type, "str")) {       // text that is the result of a formula
+                if (value != NULL) text = (char *) xmlStrdup((xmlChar *) value);
+                else if (formula != NULL) import_xlsx_formula(r, c, formula);
 
-            // numbers (can be dates, results from formulas or simple numbers)
-            } else {
-                // date value in v
-                if (i_fmtid != -1 && child_node->xmlChildrenNode != NULL &&
-                ! strcmp((char *) child_node->xmlChildrenNode->name, "v") &&
-                (i_fmtid > 13 && i_fmtid < 18)) {
-                    long l = strtol((char *) child_node->xmlChildrenNode->xmlChildrenNode->content, (char **) NULL, 10);
+            // handle the formula if that is what's desidered!!
+            // some programs do not save the result: there is just the formula to read
+            } else if (formula != NULL && (value == NULL || get_conf_int("xlsx_readformulas"))) {
+                import_xlsx_formula(r, c, formula);
 
-                    swprintf(line_interp, FBUFLEN, L"let %s%d=%.0f", coltoa(c), r, local_to_epoch((l - SERIAL_EPOCH) * 86400.0));
-                    send_to_interp(line_interp);
-                    struct ent * n = lookat(sh, r, c);
-                    n->format = 0;
-                    char * stringFormat = scxmalloc((unsigned)(strlen("%d/%m/%Y") + 2));
-                    sprintf(stringFormat, "%c", 'd');
-                    strcat(stringFormat, "%d/%m/%Y");
-                    n->format = stringFormat;
+            } else if (value != NULL && ! strcmp(type, "e")) {
+                import_number(r, c, ! strcmp(value, "#REF!") ? "@ref" : "@err");
 
-                // time value in v
-                } else if (i_fmtid != -1 && child_node->xmlChildrenNode != NULL &&
-                ! strcmp((char *) child_node->xmlChildrenNode->name, "v")
-                && (i_fmtid > 17 && i_fmtid < 22)
-                ) {
-                    double l = atof((char *) child_node->xmlChildrenNode->xmlChildrenNode->content);
-                    swprintf(line_interp, FBUFLEN, L"let %s%d=%.15f", coltoa(c), r, local_to_epoch(rint(l * 86400 * 1000) / 1000)); // to ms, or 04:04:04 could end as 04:04:03
-                    send_to_interp(line_interp);
-                    struct ent * n = lookat(sh, r, c);
-                    n->format = 0;
-                    char * stringFormat = scxmalloc((unsigned)(strlen("%H:%M:%S") + 2));
-                    sprintf(stringFormat, "%c", 'd');
-                    strcat(stringFormat, "%H:%M:%S");
-                    n->format = stringFormat;
+            } else if (value != NULL && style != NULL &&
+                       (is_date = get_xlsx_date_format(doc_styles, atoi(style), date_format, sizeof(date_format)))) {
+                char number[64];
+                double serial = atof(value);
+                // a time without a day is less than 1
+                if (is_date & HAS_DATE || serial >= 1) serial -= SERIAL_EPOCH;
+                // to ms, or 04:04:04 could end as 04:04:03
+                snprintf(number, sizeof(number), "%.3f", local_to_epoch(rint(serial * 86400 * 1000) / 1000));
+                import_number(r, c, number);
+                struct ent * n = lookat(sh, r, c);
+                if (n->format != NULL) scxfree(n->format);
+                n->format = scxmalloc(strlen(date_format) + 2);
+                sprintf(n->format, "d%s", date_format);
 
-                // v - straight int value
-                } else if (
-                child_node->xmlChildrenNode != NULL &&
-                ! strcmp((char *) child_node->xmlChildrenNode->name, "v") ){
-                    double l = atof((char *) child_node->xmlChildrenNode->xmlChildrenNode->content);
-                    swprintf(line_interp, FBUFLEN, L"let %s%d=%.15f", coltoa(c), r, l);
-                    send_to_interp(line_interp);
-
-                // f - numeric value that is a result from formula
-                } else if (
-                child_node->xmlChildrenNode != NULL && ! strcmp((char *) child_node->xmlChildrenNode->name, "f")) {
-
-                    xmlNode * f = child_node->xmlChildrenNode;
-                    xmlNode * v = child_node->last;
-                    char * formula = f->xmlChildrenNode != NULL ? (char *) f->xmlChildrenNode->content : NULL;
-                    char * value = NULL;
-                    if (! strcmp((char *) v->name, "v") && v->xmlChildrenNode != NULL) value = (char *) v->xmlChildrenNode->content;
-
-                    // dont handle shared formulas right now
-                    if (xmlHasProp(f, (xmlChar *) "t")) shared = (char *) xmlGetProp(f, (xmlChar *) "t");
-                    if (shared != NULL && ! strcmp(shared, "shared")) formula = NULL;
-
-                    // handle the formula if that is what's desidered!!
-                    // some programs do not save the result: there is just the formula to read
-                    if (formula != NULL && (get_conf_int("xlsx_readformulas") || value == NULL)) {
-                        // we take some excel common function and adds a @ to them
-                        // we replace count sum avg with @count, @sum, @prod, @avg, @min, @max
-                        static const char * functions[][2] = {
-                            { "COUNT", "@COUNT" }, { "SUM", "@SUM" }, { "PRODUCT", "@PROD" }, { "AVERAGE", "@AVG" },
-                            { "MIN", "@MIN" }, { "MAX", "@MAX" }, { "ABS", "@ABS" }, { "STDEV", "@STDDEV" }
-                        };
-                        int i;
-                        // work on a copy: the text gets longer than the one in the xml
-                        char * strf = strdup(formula);
-                        uppercase(strf);
-                        for (i = 0; i < (int) (sizeof(functions) / sizeof(functions[0])); i++) {
-                            char * aux = str_replace(strf, functions[i][0], functions[i][1]);
-                            free(strf);
-                            strf = aux;
-                        }
-
-                        // we send the formula to the interpreter and hope to resolve it!
-                        swprintf(line_interp, FBUFLEN, L"let %s%d=%s", coltoa(c), r, strf);
-                        free(strf);
-                        send_to_interp(line_interp);
-
-                    } else if (value != NULL) {
-                        swprintf(line_interp, FBUFLEN, L"let %s%d=%.15f", coltoa(c), r, atof(value));
-                        send_to_interp(line_interp);
-                    }
+            // numbers, and results of formulas
+            } else if (value != NULL) {
+                if (isnumeric(value)) import_number(r, c, value);
+                else {
+                    char number[64];
+                    snprintf(number, sizeof(number), "%.17g", atof(value));
+                    import_number(r, c, number);
                 }
             }
+            if (text != NULL && text[0] != '\0') import_text(r, c, text);
 
-            xmlFree(s);
-            xmlFree(fmtId);
+            xmlFree(text);
+            xmlFree(value);
+            xmlFree(formula);
             xmlFree(style);
-            xmlFree(numberFmt);
-            xmlFree(shared);
-
-            child_node = child_node->next;
-            xmlFree(col);
-            xmlFree(row);
+            xmlFree(type);
         }
-        cur_node = cur_node->next;
     }
+    if (strings != NULL) scxfree((char *) strings);
     return;
 }
+
 
 /**
  * \brief TODO Document open_xlsx()
@@ -677,18 +730,17 @@ int export_xlsx(char * filename) {
                         char * st = NULL;
                         strcpy(sc_format, &((*pp)->format[1]));
 
-                        st = str_replace(sc_format, "%Y", "yyyy");
-                        strcpy(sc_format, st);
-                        free(st);
-                        st = str_replace(sc_format, "%y", "yy");
-                        strcpy(sc_format, st);
-                        free(st);
-                        st = str_replace(sc_format, "%m", "mm");
-                        strcpy(sc_format, st);
-                        free(st);
-                        st = str_replace(sc_format, "%d", "dd");
-                        strcpy(sc_format, st);
-                        free(st);
+                        static const char * codes[][2] = {
+                            {"%Y", "yyyy"}, {"%y", "yy"}, {"%m", "mm"}, {"%b", "mmm"}, {"%B", "mmmm"},
+                            {"%d", "dd"}, {"%a", "ddd"}, {"%A", "dddd"}, {"%H", "hh"}, {"%I", "hh"},
+                            {"%M", "mm"}, {"%S", "ss"}, {"%p", "AM/PM"}
+                        };
+                        size_t i;
+                        for (i = 0; i < sizeof(codes) / sizeof(codes[0]); i++) {
+                            st = str_replace(sc_format, codes[i][0], codes[i][1]);
+                            strcpy(sc_format, st);
+                            free(st);
+                        }
                         format_set_num_format(format, sc_format);
                         worksheet_write_number(worksheet, row-1, col, ((*pp)->v + offset_at((time_t) floor((*pp)->v))) / 86400 + SERIAL_EPOCH, format);
 
@@ -720,7 +772,9 @@ int export_xlsx(char * filename) {
                         worksheet_write_number(worksheet, row-1, col, (*pp)->v, format);
 
                     } else if ((*pp)->label) {
-                        worksheet_write_string(worksheet, row-1, col, (*pp)->label, format);
+                        char * text = str_replace((*pp)->label, "\\\"", "\""); // that is how quotes are kept in the cells
+                        worksheet_write_string(worksheet, row-1, col, text, format);
+                        free(text);
                     }
                     /* TODO: handle hidden rows and columns? */
                 }

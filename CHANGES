@@ -24,6 +24,17 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/30/2026:
+            Fix crash when opening xlsx files with cells that do not have their position (issue 928)
+            Dates and times of xlsx files are imported with any format, as the ones written by pandas (yyyy-mm-dd)
+            Cells with an error in xlsx files are imported as an error, instead of 0
+            Fix texts of xlsx files that were cut: long ones, the ones with several formats, and results of formulas
+            Fix very small numbers of xlsx files that were imported as 0
+            Double quotes are kept when importing and exporting xlsx files
+            Fix format of times exported to xlsx
+            Much faster import of xlsx files with many texts
+            The width of the columns is adjusted to the dates as they are shown
+            Added test58.
+
             Files with .xls extension are not overwritten with sc format when saving, as they can only be read (issue 625)
             Files that could not be opened are not overwritten with :w or :wq
             Files with .txt extension are saved as delimited text, instead of sc format

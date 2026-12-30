@@ -63,6 +63,7 @@
 #ifdef UNDO
 #include "../undo.h"
 #include "../interp.h"
+#include "../format.h"
 #include "../function.h"
 #endif
 
@@ -2051,7 +2052,9 @@ void auto_fit(struct sheet * sh, int ci, int cf, int min) {
             if ((p = *ATBL(sh, sh->tbl, r, c)) != NULL) {
                 sum = 0;
                 if (p->pad) sum += p->pad;
-                if (p->label) {
+                // the date is what is shown, and not its number or its text
+                int is_date = p->flags & is_valid && p->format && p->format[0] == 'd';
+                if (p->label && ! is_date) {
                     memset( &state, '\0', sizeof state );
                     mbsptr = p->label;
                     result = mbsrtowcs(widestring, &mbsptr, BUFFERSIZE - 1, &state);
@@ -2060,7 +2063,8 @@ void auto_fit(struct sheet * sh, int ci, int cf, int min) {
                         sum += wcswidth(widestring, wcslen(widestring));
                 }
                 if (p->flags & is_valid) {
-                    sprintf(field, "%.*f", sh->precision[c], p->v);
+                    if (is_date) format_date(field, sizeof(field), p->format + 1, p->v);
+                    else sprintf(field, "%.*f", sh->precision[c], p->v);
                     sum += strlen(field);
                 }
                 if (sum > sh->fwidth[c] && sum < SC_DISPLAY_COLS)

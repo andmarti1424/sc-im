@@ -55,3 +55,4 @@ test54: commands that change what is shown in the screen, with --nocurses.
 test55: import and export of csv: double quotes, long texts, spaces, and texts that look like numbers. (needs python3)
 test56: only stdout is used to draw the screen, and it is drawn again after a plot, a command, an editor or an error of Lua. (needs python3)
 test57: files are not overwritten with other format: xls, txt, and files that could not be opened. (needs python3)
+test58: import of xlsx files written by other programs: dates, errors, texts, and cells without position. (needs python3)

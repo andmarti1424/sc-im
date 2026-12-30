@@ -84,6 +84,8 @@ void erasedb(struct sheet * sheet, int _free);
 void load_rc(void);
 FILE * openfile(char *fname, int *rpid, int *rfd);
 int import_csv(char * fname, char d);
+void import_text(int r, int c, const char * text);
+void import_number(int r, int c, const char * number);
 int next_unquot_delim(char *start, char d);
 int import_markdown(char * fname);
 int create_empty_wb();
