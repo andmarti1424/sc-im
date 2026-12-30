@@ -334,7 +334,7 @@ int save_plain(FILE * fout, int r0, int c0, int rn, int cn) {
                     } else {
                         // pad_and_align just shows the number if the text is aligned to the right
                         if (! conf_clipboard_wysiwyg && align == 1 && num[0] && text[0]) {
-                            char * s = join_text_and_number(*pp, num);
+                            char * s = join_text_and_number(*pp, num, 1);
                             str_copy_cut(text, s, sizeof(text));
                             scxfree(s);
                             num[0] = '\0';

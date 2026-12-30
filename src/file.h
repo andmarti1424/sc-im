@@ -62,7 +62,7 @@ int export_delim(char * fname, char coldelim, int r0, int c0, int rn, int cn, in
 void export_plain(char * fname, int r0, int c0, int rn, int cn);
 const char * cell_error_name(struct ent * p);
 int cell_has_text(struct ent * p);
-char * join_text_and_number(struct ent * p, const char * num);
+char * join_text_and_number(struct ent * p, const char * num, int trim);
 int export_markdown(char * fname, int r0, int c0, int rn, int cn);
 void export_latex(char * fname, int r0, int c0, int rn, int cn, int verbose);
 void unspecial(FILE * f, char * str, int delim);

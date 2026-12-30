@@ -52,3 +52,4 @@ test51: number of times that @lua runs its script, its result, and scripts that 
 test52: deleted cells: evaluation of what depends on them, undo and redo, and formulas that use other cells when a condition changes. (needs python3)
 test53: @nval and @sval with the name of a sheet. (needs python3)
 test54: commands that change what is shown in the screen, with --nocurses.
+test55: import and export of csv: double quotes, long texts, spaces, and texts that look like numbers. (needs python3)

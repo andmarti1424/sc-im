@@ -341,6 +341,7 @@ char * ltrim(char * string, char junk) {
 
 /**
  * \brief Tells if a string represents a numeric value
+ * \details Ex: 5  -5.2  +.5  1.5e-3. At least a digit is needed: "-", "." and "e5" are texts
  *
  * \param[in] string
  *
@@ -349,48 +350,22 @@ char * ltrim(char * string, char junk) {
  */
 
 int isnumeric(char * string) {
-    int i, len = strlen(string);
-    int result = true;
-    bool has_dot = false;
-    bool has_sign = false;
-    bool has_digit = false;
-    bool has_exponent = false;
-    for (i=0; i<len; i++) {
+    char * s = string;
+    int digits = 0;
 
-        if ( string[i] == '.' && ! has_dot ) {
-            has_dot = true;
-            continue;
-        }
+    if (*s == '-' || *s == '+') s++;
+    for (; isdigit((unsigned char) *s); s++) digits++;
+    if (*s == '.') s++;
+    for (; isdigit((unsigned char) *s); s++) digits++;
+    if (! digits) return 0;
 
-        if ( (string[i] == 'e' || string[i] == 'E') && ! has_exponent && len > 1) {
-            has_exponent = true;
-            has_sign = false; // allow sign for exponent
-            continue;
-        }
-
-        if ( (string[i] == '-' || string[i] == '+') ) {
-            if (has_digit && ! has_exponent ) {
-                result = false;
-                break;
-            }
-            if (! has_sign) {
-                has_sign = true;
-            } else {
-                result = false;
-                break;
-            }
-            continue;
-        }
-
-        if ( isdigit(string[i]) ) {
-            has_digit = true;
-            continue;
-        }
-
-        result = false;
-        break;
+    if (*s == 'e' || *s == 'E') {
+        s++;
+        if (*s == '-' || *s == '+') s++;
+        if (! isdigit((unsigned char) *s)) return 0;
+        while (isdigit((unsigned char) *s)) s++;
     }
-    return result;
+    return *s == '\0';
 }
 
 /**

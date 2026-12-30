@@ -1165,6 +1165,36 @@ void print_options(FILE *f) {
 
 
 /**
+ * \brief Get the next field of a line of a csv file
+ * \details If the field is between double quotes, it can have delimiters inside, and each quote of the
+ * text is written twice: "7194 ""O"" St". There can be spaces before the first quote (issue 816).
+ * \param[in,out] pos beginning of the field. It is moved to the next one, or to the end of the line
+ * \param[in] d delimiter
+ * \return the text of the field. It is written over the line, so it must not be freed
+ */
+static char * next_csv_field(char ** pos, char d) {
+    char * in = *pos, * field, * out;
+
+    while (*in == ' ') in++;
+    if (*in != '"') in = *pos;
+    field = out = in;
+
+    if (*in == '"') {
+        in++;
+        while (*in != '\0' && (*in != '"' || *(in+1) == '"')) {
+            if (*in == '"') in++;
+            *out++ = *in++;
+        }
+        if (*in == '"') in++;
+    }
+    while (*in != '\0' && *in != d) *out++ = *in++; // not quoted, or something after the last quote
+    *pos = *in == '\0' ? in : in + 1;
+    *out = '\0';
+    return field;
+}
+
+
+/**
  * \brief Import csv to sc
  * \param[in] fname file name
  * \param[in] d = delim character
@@ -1172,28 +1202,15 @@ void print_options(FILE *f) {
  */
 int import_csv(char * fname, char d) {
     struct roman * roman = session->cur_doc;
-    register FILE * f;
+    FILE * f;
     int r = 0, c = 0, cf = 0;
-    wchar_t line_interp[FBUFLEN] = L"";
-    char * token;
-
-    int quote = 0; // if value has '"'. ex: 12,"1234,450.00",56
-    char delim[2] = ""; //strtok receives a char *, not a char
-    add_char(delim, d, 0);
+    char * line_in = NULL;
+    size_t size = 0;
 
     if ((f = fopen(fname , "r")) == NULL) {
         sc_error("Can't read file \"%s\"", fname);
         return -1;
     }
-
-    // Check max length of line
-    int max = max_length(f) + 1;
-    if (max == 0) {
-        sc_error("Can't read file \"%s\"", fname);
-        return -1;
-    }
-    char line_in[max];
-    rewind(f);
 
     // Check the numbers of lines in file
     int max_lines = count_lines(f);
@@ -1201,83 +1218,48 @@ int import_csv(char * fname, char d) {
 
     int i=0;
 
-    // handle ","
-    char lookf[4], repls[2], replb[2];
-    sprintf(lookf, "\"%c\"", d);
-    sprintf(repls, "%c", 6);
-    sprintf(replb, "%c", d);
-
     // CSV file traversing
-    while ( ! feof(f) && (fgets(line_in, sizeof(line_in), f) != NULL) ) {
+    while (getline(&line_in, &size, f) != -1) {
         // show file loading progress
         if (++i % 10 == 0 ) sc_info("loading line %d of %d", i, max_lines);
 
-        // this hack is for importing file that have DOS eol
-        int l = strlen(line_in);
-        while (l--)
-            if (line_in[l] == 0x0d) {
-                line_in[l] = '\0';
-                break;
-            }
+        line_in[strcspn(line_in, "\r\n")] = '\0'; // the file could have DOS eol
 
-        //char * str_rep = str_replace(line_in, lookf, repls); // handle "," case
-        //strcpy(line_in, str_rep);
-        //free(str_rep);
-
-        // Split string using the delimiter
-        token = xstrtok(line_in, delim);
+        char * pos = line_in;
         c = 0;
-
-        while( token != NULL ) {
+        while (*pos != '\0') {
             if (r > MAXROWS - GROWAMT - 1 || c > ABSMAXCOLS - 1) break;
-            clean_carrier(token);
-            if ( token[0] == '\"' && token[strlen(token)-1] == '\"') {
-                quote = 1;
+            char * field = next_csv_field(&pos, d);
 
-            // to handle # 816
-            } else if (( token[0] == '\"' || (token[0] == ' ' && token[1] == '\"')) && token[strlen(token)-1] == '\"') {
-                quote = 1;
-
-            } else if ( (token[0] == '\"' || quote) && strlen(token) && (token[strlen(token)-1] != '\"' || strlen(token) == 1) ) {
-                quote = 1;
-                char * next = xstrtok(NULL, delim);
-
-                if (next != NULL) {
-                    sprintf(token + strlen(token), "%c%s", d, next);
-                    continue;
+            if (*field != '\0') {
+                // the command is built in line, as it has no limit of length
+                linelim = 0;
+                if (isnumeric(field) && ! get_conf_int("import_delimited_to_text")) {
+                    line_add_str("let ");
+                    line_add_str(v_name(r, c));
+                    line_add_char('=');
+                    line_add_str(field);
+                } else {
+                    line_add_str("label ");
+                    line_add_str(v_name(r, c));
+                    line_add_str("=\"");
+                    for (; *field != '\0'; field++) {
+                        if (*field == '"') line_add_char('\\'); // that is how they are kept in the cells
+                        line_add_char(*field);
+                    }
+                    line_add_char('"');
                 }
+                linelim = 0;
+                yyparse();
+                linelim = -1;
             }
-            if (quote) { // Remove quotes
-                del_char(token, 0);
-                del_char(token, strlen(token)-1);
-                if (token[0]=='\"') del_char(token, 0); // to handle # 816
-            }
-
-            char * st = str_replace (token, repls, replb); // handle "," case
-
-            // number import
-            if (strlen(st) && isnumeric(st) && ! get_conf_int("import_delimited_to_text")
-            ) {
-                //wide char
-                swprintf(line_interp, BUFFERSIZE, L"let %s%d=%s", coltoa(c), r, st);
-
-            // text import
-            } else if (strlen(st)){
-                //wide char
-                swprintf(line_interp, BUFFERSIZE, L"label %s%d=\"%s\"", coltoa(c), r, st);
-            }
-            //wide char
-            if (strlen(st)) send_to_interp(line_interp);
-
             if (++c > cf) cf = c;
-            quote = 0;
-            token = xstrtok(NULL, delim);
-            free(st);
         }
 
         r++;
         if (r > MAXROWS - GROWAMT - 1 || c > ABSMAXCOLS - 1) break;
     }
+    free(line_in);
     roman->cur_sh->maxrow = r-1;
     roman->cur_sh->maxcol = cf-1;
 
@@ -1564,11 +1546,12 @@ int cell_has_text(struct ent * p) {
  * \brief Join the text and the number of a cell, for the formats where each cell is just one field
  * \param[in] p
  * \param[in] num the number, already formatted. Empty if the cell has just a text
+ * \param[in] trim set to remove the spaces at the beginning of the text
  * \return a new string, that has to be freed: "text", "number", or "text number"
  */
-char * join_text_and_number(struct ent * p, const char * num) {
+char * join_text_and_number(struct ent * p, const char * num, int trim) {
     const char * text = cell_has_text(p) ? p->label : "";
-    while (*text == ' ') text++;
+    while (trim && *text == ' ') text++;
     while (*num == ' ') num++;
     size_t size = strlen(text) + strlen(num) + 2;
     char * out = scxmalloc(size);
@@ -1660,7 +1643,7 @@ int export_markdown(char * fname, int r0, int c0, int rn, int cn) {
 
                     // If a string exists
                     if (cell_error_name(*pp) == NULL && cell_has_text(*pp)) {
-                        char * s = join_text_and_number(*pp, num);
+                        char * s = join_text_and_number(*pp, num, 1);
                         str_copy_cut(text, s, sizeof(text));
                         scxfree(s);
                         align = 1;                                // right alignment
@@ -1930,7 +1913,7 @@ void export_latex(char * fname, int r0, int c0, int rn, int cn, int verbose) {
                 if (error != NULL) {
                     (void) fprintf (f, "%*s", roman->cur_sh->fwidth[col], error);
                 } else if (cell_has_text(*pp)) {
-                    char * s = join_text_and_number(*pp, field);
+                    char * s = join_text_and_number(*pp, field, 1);
                     unspecial(f, s, coldelim);
                     scxfree(s);
                 } else {
@@ -1978,6 +1961,30 @@ void unspecial(FILE * f, char * str, int delim) {
         str++;
     }
     if (backquote) putc('\"', f);
+}
+
+
+/**
+ * \brief Write a field of a csv or tab file
+ * \details If it has delimiters or double quotes, it is written between double quotes, and each quote
+ * of the text is written twice. See next_csv_field()
+ * \param[in] f
+ * \param[in] str
+ * \param[in] delim
+ * \return none
+ */
+static void write_csv_field(FILE * f, const char * str, char delim) {
+    // a text like "\-" fills the cell with that character
+    if (str[0] == '\\' && str[1] != '\0' && str[1] != '"' && str[2] == '\0') str++;
+
+    int quoted = strchr(str, ',') != NULL || strchr(str, delim) != NULL || strchr(str, '"') != NULL;
+    if (quoted) putc('"', f);
+    for (; *str != '\0'; str++) {
+        if (str[0] == '\\' && str[1] == '"') continue; // the quotes are kept like that in the cells
+        if (*str == '"') putc('"', f);
+        putc(*str, f);
+    }
+    if (quoted) putc('"', f);
 }
 
 
@@ -2038,8 +2045,8 @@ int export_delim(char * fname, char coldelim, int r0, int c0, int rn, int cn, in
                 if (error != NULL) {
                     (void) fprintf (f, "%*s", sh->fwidth[col], error);
                 } else {
-                    char * s = join_text_and_number(*pp, field);
-                    unspecial(f, s, coldelim);
+                    char * s = join_text_and_number(*pp, field, 0);
+                    write_csv_field(f, s, coldelim);
                     scxfree(s);
                 }
             }

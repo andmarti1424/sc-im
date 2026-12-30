@@ -24,6 +24,11 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/30/2026:
+            Fix import of csv files with double quotes inside a text (issue 822)
+            Fix texts of more than 1000 characters that were cut when importing a csv file (issue 822)
+            Fix texts like "-" or "e5" that were taken as numbers when importing a csv file
+            Double quotes and spaces at the beginning of a text are kept when exporting to csv and tab
+
             fix crash of renamesheet with --nocurses
 
             @nval and @sval accept the name of a sheet: @nval("Sheet2","B",0) (issue 967)
