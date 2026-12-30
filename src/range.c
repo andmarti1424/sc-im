@@ -122,7 +122,7 @@ srange * create_range(int c, int d, struct ent * tl, struct ent * br) {
     r->orig_col = sh->curcol;
     r->marks[0] = c;
     r->marks[1] = d;
-    r->pnext = NULL;
+    if (exists_range == NULL) r->pnext = NULL; // if it exists, it is already in the list
     r->selected = 1;
     sh->currow = r->tlrow;
     sh->curcol = r->tlcol;
@@ -166,13 +166,15 @@ void unselect_ranges() {
 /**
 * \brief Returns a range from the range list on POS
 *
-* \param[in] pos
+* \param[in] pos position in the list, as returned by is_range_selected
 *
-* \return ranges + pos
+* \return the range. NULL if there is none
 */
 
 srange * get_range_by_pos(int pos) {
-    return (ranges + pos);
+    srange * r = ranges;
+    while (r != NULL && pos-- > 0) r = r->pnext;
+    return r;
 }
 
 /**

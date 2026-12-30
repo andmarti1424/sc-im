@@ -42,3 +42,4 @@ test41: search of cells in the dependency graph: big files (issue 998), and cell
 test42: commands that are received late with a pipe, and build with libxlsxwriter but without libxml2 or libzip (issue 946). (needs python3)
 test43: functions of Lua scripts that work with the position of the cells: sc.a2colrow (issue 970), sc.currow, etc.
 test44: evaluation of a range and of the cells that depend on it, after FILL, FCOPY, + and -. (needs python3)
+test45: marks that are set again while the range that they define is selected, and fcopy up to the last row. (needs python3)

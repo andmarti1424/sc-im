@@ -124,12 +124,17 @@ struct mark * get_mark(int c) {
  */
 void set_range_mark(int c, struct sheet * sh, struct srange * s) {
     if (s == NULL || ! is_valid_mark(c)) return;
+    int selected = s->selected;
+
+    // the mark has to refer to the range before deleting the other ones that were created with it.
+    // if not, this range would be freed too when it was created with the same mark
+    (marks + c)->rng = s;
 
     // Delete marked ranges when recording a new one with same char
     del_ranges_by_mark(c);
+    s->selected = selected;
 
     (marks + c)->sheet = sh;
-    (marks + c)->rng = s;
     (marks + c)->row = -1;
     (marks + c)->col = -1;
     return;

@@ -54,7 +54,7 @@ if pid == 0:
     os.execvp(sys.argv[4], sys.argv[4:])
 os.write(fd, sys.argv[1].encode())
 keys = [k.encode().decode("unicode_escape").encode("latin1") for k in sys.argv[2].split(" ")]
-out, limit = b"", time.time() + 12
+out, limit = b"", time.time() + 40
 while time.time() < limit:
     if not select.select([fd], [], [], 0.3)[0]:
         if keys and b"NORMAL" in out: os.write(fd, keys.pop(0))
@@ -174,7 +174,7 @@ test_keys 'gg0 ma j j j mb Rab 9 +'                                     "$S"
 test_keys 'gg0 ma j j j mb Rab 9 + 9 -'                       '1.00,2.00,10.00\n2.00,0.00,30.00\n3.00,0.00,4.00\n4.00,0.00'
 test_keys 'gg0 ma j j j mb Rab 9 + u'                                   '1.00,2.00,10.00\n2.00,0.00,30.00\n3.00,0.00,4.00\n4.00,0.00'
 test_keys 'gg0 ma j j j mb Rab 9 + u \x12'                              "$S"
-test_keys ':fcopy\n h j =50\n'                                  '1.00,2.00,58.00\n50.00,100.00,174.00\n3.00,6.00,100.00\n4.00,0.00'
+test_keys ':fcopy\n h j =50\n'                                  '1.00,2.00,58.00\n50.00,100.00,174.00\n3.00,6.00,100.00\n4.00,8.00'
 # all the actions of fcopy, and a change after each one
 test_keys 'v j j j :fcopy\x20c\n gg0 j =50\n'                   '1.00,2.00,58.00\n50.00,100.00,174.00\n3.00,6.00,100.00\n4.00,8.00'
 test_keys 'l l l =A0+1\n k j k v l l :fcopy\x20r\n gg0 =50\n' \

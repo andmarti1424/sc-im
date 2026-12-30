@@ -2320,7 +2320,7 @@ int fcopy(struct sheet * sh, char * action) {
         ri = sh->currow;
         ci = sh->curcol;
         cf = sh->curcol;
-        for (r=ri+1; r<sh->maxrow && (*ATBL(sh, sh->tbl, r, cf-1)) != NULL && (*ATBL(sh, sh->tbl, r, cf-1))->flags & is_valid ; r++) {}
+        for (r=ri+1; r<=sh->maxrow && (*ATBL(sh, sh->tbl, r, cf-1)) != NULL && (*ATBL(sh, sh->tbl, r, cf-1))->flags & is_valid ; r++) {}
         rf = --r;
     } else { // range is selected
         ri = sr->tlrow;
