@@ -106,7 +106,7 @@ char * exepath;
 int changed;
 int cellassign;
 int arg = 1;
-int brokenpipe = FALSE; /* Set to true if SIGPIPE is received */
+volatile sig_atomic_t brokenpipe = FALSE; /* Set to true if SIGPIPE is received */
 int optimize  = 0; /* Causes numeric expressions to be optimizedv */
 int rndtoeven = 0;
 int rowsinrange = 1;
@@ -631,10 +631,11 @@ void signals() {
 
 /**
  * \brief Handles the SIGPIPE signal
+ * \details It just sets a flag. No message is shown here: if stderr is the pipe that was closed, writing to it
+ * sends this signal again, and sc-im would never end. closefile() shows the message if the pipe was opened by openfile().
  * \return none
  */
 void sig_nopipe(int signum) {
-    sc_error("brokenpipe!");
     brokenpipe = TRUE;
     return;
 }

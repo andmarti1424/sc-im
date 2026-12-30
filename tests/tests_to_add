@@ -47,3 +47,4 @@ test46: text formulas that could return a number, FILL over errors and formulas,
 test47: export and copy cells that have a text and a number, or an error, and keys pressed when command_timeout expires. (needs python3)
 test48: text entered in cells with a date, @filename, number of times that @ext runs its command, and errors of Lua scripts. (needs python3)
 test49: order of the evaluation of all the cells: chains in both directions, several sheets, circular references and big files.
+test50: the output of sc-im is a pipe that is closed before it ends.

@@ -47,6 +47,7 @@
 
 #include <stdio.h>
 #include <memory.h>
+#include <signal.h>
 
 #define MINROWS      100     /* minimum size at startup */
 
@@ -450,7 +451,7 @@ extern int cellassign;
 extern int macrofd;
 extern int cslop;
 extern int usecurses;
-extern int brokenpipe;        // Set to true if SIGPIPE is received
+extern volatile sig_atomic_t brokenpipe; // Set to true if SIGPIPE is received
 extern int modflg;
 extern char * mdir;
 extern char * autorun;

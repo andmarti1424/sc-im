@@ -24,6 +24,8 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/30/2026:
+            Fix hang and segfault when the output of sc-im is a pipe that is closed before it ends (sc-im --version 2>&1 | head -1)
+
             Dates entered as text accept years of 2 or 4 digits. If the text is not a date, nothing is changed (also with datefmt)
             Fix @filename: it was empty after loading a file, and it was not updated
             @ext runs its command just once when loading a file, entering a formula, or deleting rows or columns
