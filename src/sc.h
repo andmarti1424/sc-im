@@ -232,6 +232,7 @@ struct range_s {
 /* stores type of operation this cell will perform */
 struct enode {
     int op;
+    unsigned int edges_id; /* set when the cells of its range were added to the graph. see range_in_graph() */
     union {
 
     struct {        /* other cells use to eval() / seval() */

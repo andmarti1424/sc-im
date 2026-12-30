@@ -794,6 +794,13 @@ void do_normalmode(struct block * buf) {
             {
             if (bs != 2) return;
             int ic = cmd_multiplier; // orig
+
+            // delete selected cell or range. it evaluates what depends on them
+            if (buf->pnext->value == L'd') {
+                del_selected_cells(sh);
+                ui_update(TRUE);
+                break;
+            }
             hold_external++; // all is evaluated again below
 
             // deleterow
@@ -805,9 +812,6 @@ void do_normalmode(struct block * buf) {
             } else if (buf->pnext->value == L'c') {
                 deletecol(sh, sh->curcol, ic);
                 if (cmd_multiplier > 1) cmd_multiplier = 0;
-
-            } else if (buf->pnext->value == L'd') {
-                del_selected_cells(sh);
             }
 
             hold_external--;

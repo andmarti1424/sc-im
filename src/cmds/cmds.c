@@ -1333,13 +1333,8 @@ void del_selected_cells(struct sheet * sh) {
     sync_refs(sh);
     //flush_saved(); DO NOT UNCOMMENT! flush_saved shall not be called other than at exit.
 
-    /* TODO
-     * EvalRange() cleans deps so it can eval.
-     * we should keep it so me can copy to undostruct later on
-     * Here, we might want to make that free of deps inside EvalRange optional as a parameter
-     */
-    //EvalRange(sh, tlrow, tlcol, brrow, brcol);
-    EvalAll();
+    // just what depends on the deleted cells. if all were evaluated, @ext and @lua would be run (issue 866)
+    EvalRange(sh, tlrow, tlcol, brrow, brcol);
 
 #ifdef UNDO
     // here we save in undostruct, all the ents that depends on the deleted one (after the change)

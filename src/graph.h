@@ -55,6 +55,8 @@ typedef struct vertexTag {
     int visited;
     int eval_visited; // just to not to collide with previous. its used in EvalBottomUp.
     int pending;      // number of edges that were not evaluated yet. its used in EvalBottomUp.
+    int waiting;      // set if it is going to be evaluated. its used in eval_collected.
+    unsigned int edges_id; // changes each time that the edges are removed. see range_in_graph()
     struct edgeTag * edges;
     struct edgeTag * back_edges;
     struct vertexTag * next;
@@ -81,6 +83,7 @@ graphADT GraphCreate();
 vertexT * GraphAddVertex(graphADT graph , struct sheet * sh, struct ent * ent);
 vertexT * getVertex(graphADT graph, struct sheet * sh, struct ent * ent, int create);
 void GraphAddEdge(vertexT * from, vertexT * to);
+int range_in_graph(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_graph);
 int GraphEdgeExists(vertexT * from, vertexT * to);
 void GraphRemoveEdges(struct sheet * sh, struct ent * ent);
 void GraphSetUnordered();

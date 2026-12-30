@@ -141,6 +141,12 @@ extern struct session * session;
 // incremented each time a vertex is destroyed, the graph is created, or it is evaluated: see EvalBottomUp
 static unsigned int graph_changes = 0;
 
+// incremented each time an edge is added: a formula could use other cells when it is evaluated again
+static unsigned int edges_added = 0;
+
+// last value given to edges_id. see range_in_graph
+static unsigned int last_edges_id = 0;
+
 /************************************************************
  * These are the functions used for creating the depgraph
  * **********************************************************/
@@ -329,7 +335,30 @@ void GraphRemoveEdges(struct sheet * sh, struct ent * ent) {
        delete_reference(v, e->connectsTo, 1);
    destroy_list_edges(v->edges);
    v->edges = NULL;
+   v->edges_id = 0;
    return;
+}
+
+
+/**
+ * \brief Check if the cells of the range that a function uses were added to the graph
+ * \details That is done when the graph is built. But if the function is part of a condition, as in
+ * \@if(A0>5,1,\@sum(B0:B9)), it is not evaluated until the condition changes, and it has to be done then.
+ * If they were not, they are supposed to be added by the caller.
+ * \param[in] sh
+ * \param[in] ent cell of the formula
+ * \param[in] e function that has the range
+ * \param[in] rebuild_graph set if the graph is being built
+ * \return 1 if there is no need to add them. 0 otherwise
+ */
+int range_in_graph(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_graph) {
+    if (ent == NULL) return 1;
+    vertexT * v = getVertex(graph, sh, ent, rebuild_graph);
+    if (v == NULL || (! rebuild_graph && ent->expr == NULL)) return 1; // it is not in the graph yet
+    if (v->edges_id == 0) v->edges_id = ++last_edges_id;
+    if (! rebuild_graph && e->edges_id == v->edges_id) return 1;
+    e->edges_id = v->edges_id;
+    return 0;
 }
 
 
@@ -347,6 +376,7 @@ void GraphAddEdge(vertexT * from, vertexT * to) {
    // only a direct edge counts as existing. if "to" can be reached just through other
    // cells, that path would be lost when the formula of any of them changes
    if (GraphEdgeExists(from, to)) return;
+   edges_added++;
 
    edgeT * newEdge = CREATE_NEW(edgeT) ;
    newEdge->connectsTo = to;
@@ -754,8 +784,9 @@ void ents_that_depends_on_range(struct sheet * sh, int r1, int c1, int r2, int c
         for (c = c1; c <= c2; c++) {
             markAllVerticesNotVisited(0);
             p = *ATBL(sh, sh->tbl, r, c);
-            if (p == NULL) continue;
-            ents_that_depends_on(sh, p);
+            // an empty cell could be used by others: it might have been deleted before
+            struct ent pos = { .row = r, .col = c };
+            ents_that_depends_on(sh, p ? p : &pos);
         }
     }
     return;
@@ -895,14 +926,38 @@ void EvalAll() {
 
 
 /**
+ * \brief Check if a cell was evaluated after all the formulas it uses. Used by EvalBottomUp
+ * \return 1 if so
+ */
+static int edges_evaluated(vertexT * v) {
+    edgeT * e;
+    for (e = v->edges; e != NULL; e = e->next)
+        if (! e->connectsTo->eval_visited) {
+            struct ent * p = *ATBL(e->connectsTo->sheet, e->connectsTo->sheet->tbl, e->connectsTo->ent->row, e->connectsTo->ent->col);
+            if (p && p->expr) return 0;
+            e->connectsTo->eval_visited = 1; // it has no formula
+        }
+    return 1;
+}
+
+
+/**
  * \brief Eval the cell of a vertex if all it needs was already evaluated. Used by EvalBottomUp
- * \return 1 if it was evaluated
+ * \return 1 if it was evaluated. 0 if not, or if it has to be done again later
  */
 static int eval_if_ready(vertexT * v) {
     if (v->eval_visited || ! All_vertexs_of_edges_visited(v->edges, 1)) return 0;
     struct ent * p = *ATBL(v->sheet, v->sheet->tbl, v->ent->row, v->ent->col);
     v->eval_visited = 1;
-    if (p && p->expr) EvalJustOneVertex(v->sheet, p, 0);
+    if (p && p->expr) {
+        unsigned int edges_before = edges_added, changes = graph_changes;
+        EvalJustOneVertex(v->sheet, p, 0);
+        // when a condition changes, it could have used a cell that was not evaluated yet. see eval_collected()
+        if (edges_before != edges_added && changes == graph_changes && ! edges_evaluated(v)) {
+            v->eval_visited = 0;
+            return 0;
+        }
+    }
     return 1;
 }
 
@@ -962,17 +1017,26 @@ void EvalBottomUp() {
         }
         if (! left) return;
 
-        // the vertices whose pending edges got to 0. each one is added once at most
-        vertexT ** queue = (vertexT **) scxmalloc(left * sizeof(vertexT *));
+        // the vertices whose pending edges got to 0. each one is added once, unless it has to be evaluated again
+        size_t size = left;
+        vertexT ** queue = (vertexT **) scxmalloc(size * sizeof(vertexT *));
         for (v = graph->vertices; v != NULL; v = v->next)
             if (! v->eval_visited && v->pending == 0) queue[tail++] = v;
 
         while (head < tail) {
             v = queue[head++];
-            eval_if_ready(v);
+            int done = eval_if_ready(v);
             if (changes != graph_changes) break; // the ones of the queue might not exist anymore
+            if (! done) { // it waits for the cells it started to use
+                for (v->pending = 0, e = v->edges; e != NULL; e = e->next)
+                    if (! e->connectsTo->eval_visited) v->pending++;
+                continue;
+            }
             for (e = v->back_edges; e != NULL; e = e->next)
-                if (! e->connectsTo->eval_visited && --e->connectsTo->pending == 0) queue[tail++] = e->connectsTo;
+                if (! e->connectsTo->eval_visited && --e->connectsTo->pending == 0) {
+                    if (tail == size) queue = (vertexT **) scxrealloc((char *) queue, (size *= 2) * sizeof(vertexT *));
+                    queue[tail++] = e->connectsTo;
+                }
         }
         scxfree((char *) queue);
     }
@@ -986,16 +1050,41 @@ void EvalBottomUp() {
  * \brief Eval what was added to deps with collect_dependents, and free it
  * \details Each cell is evaluated once, and after the ones it needs.
  * \return none
+ * If the condition of an \@if changes, the formula could use a cell that it did not use before, and that was
+ * not evaluated yet. That is known once it is evaluated, so it is evaluated again later, with what depends on it.
  */
 static void eval_collected() {
     int i;
-    // dependents were added first
-    for (i = dep_size - 1; i >= 0; i--)
-        if (deps[i].vp->expr) EvalJustOneVertex(deps[i].sheet, deps[i].vp, 0);
+    vertexT * v;
+    edgeT * e;
 
-    if (deps != NULL) free(deps);
-    deps = NULL;
-    dep_size = 0;
+    while (dep_size) {
+        struct ent_ptr * list = deps; // a Lua script could use deps
+        int size = dep_size, again = 0;
+        deps = NULL;
+        dep_size = 0;
+
+        for (i = 0; i < size; i++)
+            if ((v = getVertex(graph, list[i].sheet, list[i].vp, 0)) != NULL) v->waiting = 1;
+
+        // dependents were added first
+        for (i = size - 1; i >= 0; i--) {
+            unsigned int before = edges_added;
+            if (list[i].vp->expr) EvalJustOneVertex(list[i].sheet, list[i].vp, 0);
+            if ((v = getVertex(graph, list[i].sheet, list[i].vp, 0)) == NULL) continue;
+            v->waiting = 0;
+
+            // see if it used a cell that is evaluated after it
+            if (before == edges_added) continue;
+            for (e = v->edges; e != NULL && ! e->connectsTo->waiting; e = e->next);
+            if (e != NULL) list[size - ++again] = list[i]; // those positions were already evaluated
+        }
+
+        markAllVerticesNotVisited(0);
+        for (i = size - again; i < size; i++)
+            if ((v = getVertex(graph, list[i].sheet, list[i].vp, 0)) != NULL) collect_dependents(v);
+        free(list);
+    }
     return;
 }
 
@@ -1025,10 +1114,10 @@ void EvalRange(struct sheet * sh, int tlrow, int tlcol, int brrow, int brcol) {
     for (r = tlrow; r <= brrow; r++) {
         for (c = tlcol; c <= brcol; c++) {
             struct ent * e = *ATBL(sh, sh->tbl, r, c);
-            if (e == NULL) continue;
-            vertexT * v = getVertex(graph, sh, e, 0);
+            struct ent pos = { .row = r, .col = c }; // if the cell was deleted, others could still need it
+            vertexT * v = getVertex(graph, sh, e ? e : &pos, 0);
             if (v != NULL) collect_dependents(v);
-            else if (e->expr) EvalJustOneVertex(sh, e, 0); // not in the graph: it does not depend on other cells
+            else if (e != NULL && e->expr) EvalJustOneVertex(sh, e, 0); // not in the graph: it does not depend on other cells
         }
     }
     eval_collected();
@@ -1054,7 +1143,7 @@ void EvalEnts(struct ent_ptr * added, struct ent_ptr * removed) {
     for (i = 0; i < 2; i++) {
         struct ent_ptr * e;
         for (e = i ? removed : added; e != NULL; e = e->next) {
-            vertexT * v = getVertex(graph, e->sheet, *ATBL(e->sheet, e->sheet->tbl, e->vp->row, e->vp->col), 0);
+            vertexT * v = getVertex(graph, e->sheet, e->vp, 0); // by position: the cell might not exist now
             if (v != NULL) collect_dependents(v);
         }
     }

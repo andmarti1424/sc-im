@@ -153,7 +153,7 @@ test_count 'lic'         2
 test_count 'lsj'         2
 test_count 'lsl'         2
 test_count 'jjjiru'      3
-test_count 'lldd'        2
+test_count 'lldd'        1
 test_count $'jjj=1\ndr'  2
 test_count $'lll=1\ndc'  2
 rm -f ${NAME}_n

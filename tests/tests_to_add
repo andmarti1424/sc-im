@@ -49,3 +49,4 @@ test48: text entered in cells with a date, @filename, number of times that @ext 
 test49: order of the evaluation of all the cells: chains in both directions, several sheets, circular references and big files.
 test50: the output of sc-im is a pipe that is closed before it ends.
 test51: number of times that @lua runs its script, its result, and scripts that change cells. (needs python3)
+test52: deleted cells: evaluation of what depends on them, undo and redo, and formulas that use other cells when a condition changes. (needs python3)

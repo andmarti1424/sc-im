@@ -371,8 +371,10 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
 
         struct sheet * range_sh = e->e.o.left->e.r.left.sheet ? e->e.o.left->e.r.left.sheet : sh;
         // the edges to the cells of the range are added just when the graph is being built, as checking all of
-        // them takes long in big ranges. but if a limit is an expression, the range could change in each evaluation
-        int add_edges = rebuild_graph || e->e.o.left->e.r.left.expr != NULL || e->e.o.left->e.r.right.expr != NULL;
+        // them takes long in big ranges. but if a limit is an expression, the range could change in each evaluation,
+        // and if it is part of a condition, like the one of @if, it might not have been used until now
+        int add_edges = e->e.o.left->e.r.left.expr != NULL || e->e.o.left->e.r.right.expr != NULL;
+        if (! range_in_graph(sh, ent, e, rebuild_graph)) add_edges = 1;
         for (row=minr; ent != NULL && row <= maxr; row++) {
             for (col=minc; col <= maxc; col++) {
                 if (range_sh == sh && ent->row == row && ent->col == col) {
@@ -680,7 +682,8 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
             }
             // here we store the cell dependences in a graph
             // this is also done if the cell has no text yet: it can have it later, for instance when loading a file
-            if (rebuild_graph && ent && vp && !(vp->flags & is_deleted)) {
+            // if the formula is already in the graph, this could be a cell that was not used until now: @if(A0>5,"a",B0)
+            if (ent && vp && !(vp->flags & is_deleted) && (rebuild_graph || (ent->expr && getVertex(graph, sh, ent, 0) != NULL))) {
                 GraphAddEdge(getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1), getVertex(graph, sh_vp, lookat(sh_vp, vp->row, vp->col), 1) ) ;
             }
             if ( !vp || !vp->label)
@@ -738,6 +741,7 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
 
         // the range could be in other sheet
         struct sheet * range_sh = se->e.o.left->e.r.left.sheet ? se->e.o.left->e.r.left.sheet : sh;
+        int add_edges = ! range_in_graph(sh, ent, se, rebuild_graph);
         for (row=minr; ent != NULL && row <= maxr; row++) {
             for (col=minc; col <= maxc; col++) {
                 if (range_sh == sh && ent->row == row && ent->col == col) {
@@ -745,7 +749,7 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
                     cellerror = CELLERROR;
                     return (NULL);
                 }
-                if (rebuild_graph)
+                if (add_edges)
                     GraphAddEdge(getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1), getVertex(graph, range_sh, lookat(range_sh, row, col), 1));
             }
         }
@@ -943,6 +947,7 @@ struct enode * new(int op, struct enode * a1, struct enode * a2) {
     //    freeenodes = p->e.o.left;
     //} else
     p = (struct enode *) scxmalloc( (size_t) sizeof(struct enode));
+    p->edges_id = 0;
     p->e.r.left.vp = NULL;    // important to initialize
     p->e.r.left.expr = NULL;  // important to initialize
     p->e.r.right.vp = NULL;   // important to initialize
@@ -970,6 +975,7 @@ struct enode * new_var(int op, struct ent_ptr a1) {
     //    freeenodes = p->e.o.left;
     //} else
     p = (struct enode *) scxmalloc( (size_t) sizeof(struct enode));
+    p->edges_id = 0;
     p->e.r.left.vp = NULL;    // important to initialize
     p->e.r.left.expr = NULL;  // important to initialize
     p->e.r.right.vp = NULL;   // important to initialize
@@ -997,6 +1003,7 @@ struct enode * new_range(int op, struct range_s a1) {
     //}
     //else
     p = (struct enode *) scxmalloc( (size_t) sizeof(struct enode));
+    p->edges_id = 0;
     p->e.r.left.vp = NULL;    // important to initialize
     p->e.r.left.expr = NULL;  // important to initialize
     p->e.r.right.vp = NULL;   // important to initialize
@@ -1022,6 +1029,7 @@ struct enode * new_const(int op, double a1) {
     //    freeenodes = p->e.o.left;
     //} else
     p = (struct enode *) scxmalloc( (size_t) sizeof(struct enode));
+    p->edges_id = 0;
     p->e.r.left.vp = NULL;    // important to initialize
     p->e.r.left.expr = NULL;  // important to initialize
     p->e.r.right.vp = NULL;   // important to initialize
@@ -1046,6 +1054,7 @@ struct enode * new_str(char * s) {
     //    freeenodes = p->e.o.left;
     //} else
     p = (struct enode *) scxmalloc( (size_t) sizeof(struct enode));
+    p->edges_id = 0;
     p->e.r.left.vp = NULL;    // important to initialize
     p->e.r.left.expr = NULL;  // important to initialize
     p->e.r.right.vp = NULL;   // important to initialize
