@@ -11,7 +11,7 @@ VALGRIND_CMD='valgrind -v --log-file=${NAME}_vallog --tool=memcheck --track-orig
 . assert.sh
 
 # configuration of this test: options and Lua scripts
-export XDG_CONFIG_HOME=$PWD/${NAME}_conf
+export XDG_CONFIG_HOME=${NAME}_conf # short, as Lua cuts the long paths in its messages
 mkdir -p $XDG_CONFIG_HOME/sc-im/lua
 echo 'set external_functions' > $XDG_CONFIG_HOME/sc-im/scimrc
 
