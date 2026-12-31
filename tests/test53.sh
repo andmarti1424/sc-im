@@ -109,7 +109,7 @@ test_output $F 'LET E0=@nval("new","B",0)\nLEFTSTRING E1=@sval("new","B",1)\nGET
 # the cell uses itself
 test_output $F 'LET E0=@nval("E",0)'                                                'Circular reference in eval (cell E0)'
 test_output $F 'LET E0=@nval("main","E",0)+1'                                       'Circular reference in eval (cell E0)'
-test_output $F 'LEFTSTRING E0=@sval("main","E",0)'                                  'Circular reference in seval (cell E0)\nCircular reference in seval (cell E0)'
+test_output $F 'LEFTSTRING E0=@sval("main","E",0)'                                  'Circular reference in seval (cell E0)'
 # but not if it is the same position of other sheet
 test_output $F 'LET B0=@nval("data 1","B",0)\nRECALC\nGETNUM B0'                    '20'
 

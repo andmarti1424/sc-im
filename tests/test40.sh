@@ -128,12 +128,12 @@ test_file 'let A0 = A0+1\nlet B0 = 1'                       'GETNUM B0'     'Cir
 
 ### the file is opened with no need of pressing keys
 echo -e 'newsheet "ONE"\nlet C0 = 1\ngoto C0' > ${NAME}_ok.sc
-test_keys ${NAME}.sc    ''      '=4\n'      '     ERROR,,4.00\n10.00,5.00\n     ERROR'
-test_keys ${NAME}.sc    ''      'h =4\n'    '8.00,4.00,1.00\n10.00,5.00\n     ERROR'
+test_keys ${NAME}.sc    ''      '=4\n'      'ERROR,,4.00\n10.00,5.00\nERROR'
+test_keys ${NAME}.sc    ''      'h =4\n'    '8.00,4.00,1.00\n10.00,5.00\nERROR'
 ### keys pressed while it is loaded are ignored. they were read as commands forever
 for k in ' ' 'x' 'q' 'xxxxxxxx' ':q!' $'\n' $'let C0 = 9\n'; do
     test_keys ${NAME}_ok.sc "$k"    '=4\n'  ',,4.00'
-    test_keys ${NAME}.sc    "$k"    '=4\n'  '     ERROR,,4.00\n10.00,5.00\n     ERROR'
+    test_keys ${NAME}.sc    "$k"    '=4\n'  'ERROR,,4.00\n10.00,5.00\nERROR'
 done
 ### commands that are received with a pipe are still run, and the keyboard can be used after that
 test_keys ${NAME}_ok.sc ''      'l =4\n'    '7.00,,1.00,4.00'   'LET A0 = 7\n'

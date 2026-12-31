@@ -113,10 +113,10 @@ test_xlsx 'GETSTRING A0\nGETNUM A1\nGETNUM G2'      'X\n1\n2'
 xlsx '<row><c><v>1</v></c><c t="inlineStr"><is><t>b</t></is></c></row><row><c><v>2</v></c><c r="D2"><v>3</v></c><c><v>4</v></c></row><row r="5"><c><v>5</v></c></row><row><c r="C6"><v>6</v></c></row>'
 test_xlsx 'GETNUM A0\nGETSTRING B0\nGETNUM A1\nGETNUM D1:E1\nGETNUM A4\nGETNUM C5'   '1\nb\n2\n3\n4\n5\n6'
 
-### dates and times. 45296.75 is 2024-01-05 18:00
-# $1 format $2 how it is shown
+### dates and times. they are shown as Excel and LibreOffice do: d, m and h have one digit if there is no need of two
+# $1 format $2 how it is shown $3 number. 45296.75 is 2024-01-05 18:00
 test_date() {
-    xlsx '<row r="1"><c r="A1" s="1"><v>45296.75</v></c></row>' "$1"
+    xlsx "<row r=\"1\"><c r=\"A1\" s=\"1\"><v>${3-45296.75}</v></c></row>" "$1"
     assert "$VALGRIND_CMD ../src/sc-im ${NAME}_in.xlsx --nocurses --nodebug --quit_afterload --export_csv < /dev/null 2> /dev/null | grep ." "$2"
     check_vallog
 }
@@ -124,31 +124,53 @@ export LC_ALL=C
 test_date 'yyyy-mm-dd'                      '2024-01-05'
 test_date 'YYYY-MM-DD HH:MM:SS'             '2024-01-05 18:00:00'
 test_date 'yyyy-mm-dd h:mm:ss'              '2024-01-05 18:00:00'
+test_date 'yyyy-mm-dd h:mm:ss'              '2024-01-05 6:00:00'        45296.25
 test_date 'dd/mm/yyyy'                      '05/01/2024'
-test_date 'm/d/yy'                          '05/01/2024'
+test_date 'd/m/yyyy'                        '5/1/2024'
+test_date 'd/m/yyyy'                        '20/11/2024'                45616
+test_date 'm/d/yy'                          '1/5/24'
 test_date 'dd/mm/yyyy hh:mm'                '05/01/2024 18:00'
-test_date 'd-mmm-yy'                        '05-Jan-24'
-test_date '[$-409]d\-mmmm\-yyyy;@'          '05-January-2024'
-test_date 'dddd, mmm d'                     '"Friday, Jan 05"'
+test_date 'd-mmm-yy'                        '5-Jan-24'
+test_date 'd-mmm-yy'                        '20-Nov-24'                 45616
+test_date '[$-409]d\-mmmm\-yyyy;@'          '5-January-2024'
+test_date 'dddd, mmm d'                     '"Friday, Jan 5"'
 test_date 'yyyy"-W"mm'                      '2024-W01'
 test_date 'dd.mm.yyyy'                      '05.01.2024'
 test_date 'mmmm yyyy'                       'January 2024'
-test_date 'h:mm AM/PM'                      '06:00 PM'
+test_date 'h:mm AM/PM'                      '6:00 PM'
+test_date 'hh:mm AM/PM'                     '06:00 PM'
+test_date 'h:mm AM/PM'                      '12:00 AM'                  45616
 test_date 'hh:mm:ss'                        '18:00:00'
-test_date 'hh:mm:ss.000'                    '18:00:00'
+test_date 'hh:mm:ss'                        '06:00:00'                  45296.25
+test_date 'h:mm:ss'                         '6:00:00'                   45296.25
 test_date 'mm:ss'                           '00:00'
+# predefined formats. 14 and 22 are the ones of the regional settings: here they are always dd/mm/yyyy
 test_date '14'                              '05/01/2024'
-test_date '17'                              '05/01/2024'
-test_date '20'                              '18:00:00'
+test_date '15'                              '5-Jan-24'
+test_date '16'                              '5-Jan'
+test_date '17'                              'Jan-24'
+test_date '18'                              '6:00 PM'
+test_date '19'                              '6:00:00 PM'
+test_date '20'                              '18:00'
+test_date '20'                              '6:00'                      45296.25
+test_date '21'                              '6:00:00'                   45296.25
 test_date '22'                              '05/01/2024 18:00'
+test_date '22'                              '05/01/2024 6:00'           45296.25
+test_date '45'                              '00:00'
+# not supported: the parts of a second (Excel shows 18:00:00.000)
+test_date 'hh:mm:ss.000'                    '18:00:00'
 # these are numbers
-for f in 0 2 General '0.00 "days"' '#,##0.00;[Red]-#,##0.00' '0.00E+00' '[Blue]0.00' '0.00\d' '0.00_d' '0.00*y' '@' '$#,##0.00' '[h]:mm:ss' 46; do
+for f in 0 2 General '0.00 "days"' '#,##0.00;[Red]-#,##0.00' '0.00E+00' '[Blue]0.00' '0.00\d' '0.00_d' '0.00*y' '@' '$#,##0.00'; do
+    test_date "$f"                          '45296.75'
+done
+# not supported: times of more than one day (Excel shows 1087122:00:00). the number of days is imported
+for f in '[h]:mm:ss' 46; do
     test_date "$f"                          '45296.75'
 done
 # the column is wide enough to show them
 xlsx '<row r="1"><c r="A1" s="1"><v>45296.75</v></c><c r="B1" s="2"><v>45296</v></c></row>' "$(printf 'yyyy-mm-dd hh:mm:ss\ndddd d mmmm yyyy')"
 LC_ALL=C keys ${NAME}_in.xlsx '' ':w!\x20'${NAME}'_out.sc\n :q!\n' '' > /dev/null
-assert "grep -h '^format' ${NAME}_out.sc" 'format A 19 2 0\nformat B 22 2 0'
+assert "grep -h '^format' ${NAME}_out.sc" 'format A 19 2 0\nformat B 21 2 0'
 check_vallog curses
 rm -f ${NAME}_out.sc
 # the time is kept, and the format too when it is saved
@@ -157,7 +179,7 @@ assert "$VALGRIND_CMD ../src/sc-im ${NAME}_in.xlsx --nocurses --nodebug --quit_a
 check_vallog
 if grep -q '^-DXLSX_EXPORT$' <<< "$FEATURES"; then
     output ${NAME}_in.xlsx "EXECUTE \"w! ${NAME}_out.xlsx\"" > /dev/null
-    assert "show ${NAME}_out.xlsx formats"  'dd/mm/yyyy\nhh:mm AM/PM\nyyyy-mm-dd hh:mm:ss'
+    assert "show ${NAME}_out.xlsx formats"  'dd/mm/yyyy\nh:mm AM/PM\nyyyy-mm-dd hh:mm:ss'
     assert "$VALGRIND_CMD ../src/sc-im ${NAME}_out.xlsx --nocurses --nodebug --quit_afterload --export_csv < /dev/null 2> /dev/null | grep ." '2024-01-05 18:00:00,05/01/2024,12:00 PM,2024-01-05 12:00:00'
     check_vallog
     rm -f ${NAME}_out.xlsx
@@ -175,7 +197,7 @@ test_xlsx 'GETSTRING A0:D0'                 'negro\nuno\nnegro y blanco\nkan'
 ### long texts, and texts with quotes and other characters
 X=$(printf 'x%.0s' $(seq 5000))
 xlsx "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"inlineStr\"><is><t>$X</t></is></c><c r=\"C1\" t=\"s\"><v>1</v></c><c r=\"D1\" t=\"inlineStr\"><is><t>\"</t></is></c><c r=\"E1\" t=\"inlineStr\"><is><t>c:\\x\\</t></is></c><c r=\"F1\" t=\"inlineStr\"><is><t>&lt;a&gt; &amp; 100%s</t></is></c></row>" '' "<si><t>$X</t></si><si><t>dijo \"hola\"</t></si>"
-test_xlsx 'GETSTRING A0:F0'                 "$X\n$X\ndijo \\\\\"hola\\\\\"\n\\\\\"\nc:\\\\x\\\\\n<a> & 100%s"
+test_xlsx 'GETSTRING A0:F0'                 "$X\n$X\ndijo \"hola\"\n\"\nc:\\\\x\\\\\n<a> & 100%s"
 if grep -q '^-DXLSX_EXPORT$' <<< "$FEATURES"; then
     output ${NAME}_in.xlsx "EXECUTE \"w! ${NAME}_out.xlsx\"" > /dev/null
     assert "show ${NAME}_out.xlsx texts"    "$X\ndijo \"hola\"\n\"\nc:\\\\x\\\\\n<a> & 100%s"

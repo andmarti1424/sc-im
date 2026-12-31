@@ -1,0 +1,20 @@
+set default_copy_to_clipboard_cmd="cat <"
+leftstring A0 = "5\" pipe"
+leftstring A1 = "\"all\""
+leftstring A2 = "c:\dir\file"
+let B0 = @slen(A0)
+let B1 = @slen(A1)
+let B2 = @slen(A2)
+let B3 = @slen("\"")
+let B4 = @eqs(A0,"5\" pipe")
+let B5 = @vlookup(A0:A1,"\"all\"",1)
+let B6 = @slen(@replace(A0,"p","\""))
+leftstring C0 = @substr(A0,1,3)#"|"
+leftstring C1 = @replace(A0,"\"","in")
+leftstring C2 = @upper(A1)
+leftstring C3 = A0#A1
+leftstring C4 = @replace(A0,"p","\"")
+leftstring C5 = @if(@eqs(A1,"\"all\""),"\"yes\"","no")
+leftstring D0 = "@slen(\"ab\")"
+let D1 = @evaluate(D0)
+goto A0

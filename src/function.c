@@ -998,7 +998,9 @@ int hold_external = 0; // see hold_external in function.h
 struct ent * external_done = NULL; // see external_done in function.h
 
 char * doext(struct sheet * sh, struct ent * ent, struct enode *se) {
-    char buff[FBUFLEN];        /* return of the command, not permanently alloc */
+    char * buff = NULL;        /* first line returned by the command, with any length */
+    size_t buff_size = 0;
+    ssize_t buff_len;
     char * cmdline;
     char * command;
     double value;
@@ -1037,21 +1039,17 @@ char * doext(struct sheet * sh, struct ent * ent, struct enode *se) {
                 sc_error("Warning: running \"%.200s\" failed", cmdline);
                 cellerror = CELLERROR;
             } else {
-                if (fgets(buff, sizeof(buff)-1, pp) == NULL) {    /* one line */
+                if ((buff_len = getline(&buff, &buff_size, pp)) <= 0) {    /* one line */
                     sc_error("Warning: external function returned nothing");
                 } else {
-                    char *cp;
-                    //sc_error("");                /* erase notice */
-                    buff[sizeof(buff)-1] = '\0';
-
-                    if ((cp = strchr(buff, '\n')))    /* contains newline */
-                        *cp = '\0';            /* end string there */
+                    if (buff[buff_len-1] == '\n') buff[buff_len-1] = '\0';
 
                     if (!se->e.o.s || strlen(buff) != strlen(se->e.o.s))
                         se->e.o.s = scxrealloc(se->e.o.s, strlen(buff)+1);
                     (void) strcpy (se->e.o.s, buff);
                 /* save alloc'd copy */
                 }
+                free(buff);
                 (void) pclose(pp);
 
             } /* else */
@@ -1084,23 +1082,14 @@ char * dosval(struct ent * ep) {
  * \return char *
  */
 char * doreplace(char * source, char * old, char * newstr) {
-    char *ret;
-    // any of them is NULL if it refers to an empty cell
-    if(source == NULL || old == NULL || strlen(old)==0){
-        if(old != NULL)
-            scxfree(old);
-        if(newstr != NULL)
-            scxfree(newstr);
-        if(source)
-            scxfree(source);
-        return NULL;
-    }else{
+    // any of them is NULL if it refers to an empty cell. if there is nothing to look for, nothing is replaced
+    char * ret = source;
+    if (source != NULL && old != NULL && *old != '\0') {
         ret = str_replace(source, old, newstr);
-        scxfree(old);
-        if(newstr != NULL)
-            scxfree(newstr);
         scxfree(source);
     }
+    if (old != NULL) scxfree(old);
+    if (newstr != NULL) scxfree(newstr);
     return ret;
 }
 

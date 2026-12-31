@@ -2836,8 +2836,7 @@ void pad_and_align (char * str_value, char * numeric_value, int col_width, int a
     size_t result;
     char * str_in;
 
-    // Here we handle \" and replace them with "
-    str_in = str_replace(str_value, "\\\"", "\"");
+    str_in = strdup(str_value);
 
     const char * mbsptr;
     mbsptr = str_in;

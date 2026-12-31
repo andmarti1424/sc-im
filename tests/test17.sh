@@ -19,7 +19,8 @@ FEATURES=$(../src/sc-im --version 2>&1)
 # clock changes at midnight, so 06/09/2026 begins at 01:00.
 ZONES="UTC0 <-03>3 <+0530>-5:30 CET-1CEST,M3.5.0,M10.5.0/3 <-04>4<-03>,M9.1.6/24,M4.1.6/24"
 
-DATES="01/01/1970,01/01/1970,00:00:00\n29/02/2024,29/02/2024,04:04:04\n15/01/2026,15/01/2026,23:59:59\n15/07/2026,15/07/2026\n06/09/2026,06/09/2026\n31/12/2026,31/12/2026"
+# the format of the times is h:mm:ss, so the hour has just the digits that it needs
+DATES="01/01/1970,01/01/1970,0:00:00\n29/02/2024,29/02/2024,4:04:04\n15/01/2026,15/01/2026,23:59:59\n15/07/2026,15/07/2026\n06/09/2026,06/09/2026\n31/12/2026,31/12/2026"
 
 # print the numbers saved in a xlsx file. Reading it back with sc-im would not do:
 # the same error in import and export would go unnoticed.

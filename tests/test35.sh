@@ -98,14 +98,15 @@ test_output 'LEFTSTRING F1=@chr(65)\nLEFTSTRING F2=@chr(H2+61)\nLEFTSTRING F3=@c
 test_output 'LEFTSTRING F1=@replace(C3,"abc","Z")\nLEFTSTRING F2=@replace(C3,H3,H5)\nLEFTSTRING F3=@replace(C3,"x","Z")\nLEFTSTRING F4=@replace(C3,"abc","")\nRECALC\nGETSTRING F1:F4' 'Zdef\nCdef\nabcdef\ndef'
 test_output 'LEFTSTRING F1=@sval("C",3)\nLEFTSTRING F2=@sval(H5,H1+1)\nRECALC\nGETSTRING F1:F2' 'abcdef\ntwo'
 
-### arguments that are not valid. @replace of an empty cell and @fmt with other conversions were a segfault
-test_output 'LEFTSTRING F1=@replace(C3,D9,"Z")#"x"\nLEFTSTRING F2=@replace(D9,"a","Z")#"x"\nLEFTSTRING F3=@replace(D9,D9,D9)#"x"\nLEFTSTRING F4=@replace(C3,"","Z")#"x"\nRECALC\nGETSTRING F1:F4' 'x\nx\nx\nx'
+### arguments that are not valid. if the text to replace is empty nothing is replaced, as SUBSTITUTE does in Excel.
+# @replace of an empty cell and @fmt with other conversions were a segfault
+test_output 'LEFTSTRING F1=@replace(C3,D9,"Z")#"x"\nLEFTSTRING F2=@replace(D9,"a","Z")#"x"\nLEFTSTRING F3=@replace(D9,D9,D9)#"x"\nLEFTSTRING F4=@replace(C3,"","Z")#"x"\nRECALC\nGETSTRING F1:F4' 'abcdefx\nx\nx\nabcdefx'
 for f in '%s' '%d' '%n' '%f %f' '%*f' '%.*f' '%Lf' '50%' '%.2'; do
-    test_output "LEFTSTRING F1=@fmt(\"$f\",H2)\nGETEXP F1" "$(printf 'Invalid format in @fmt\\n%.0s' 1 2)@fmt(\"$f\",H2)"
+    test_output "LEFTSTRING F1=@fmt(\"$f\",H2)\nGETEXP F1" "Invalid format in @fmt\n@fmt(\"$f\",H2)"
 done
 test_output 'LEFTSTRING F1=@fmt(D9,H2)#"x"\nRECALC\nGETSTRING F1' 'x'
 test_output 'LEFTSTRING F1=@sval("ZZZ",1)#"x"\nLEFTSTRING F2=@sval("C",0-1)#"x"\nLEFTSTRING F3=@sval("D",9)#"x"\nRECALC\nGETSTRING F1:F3' 'x\nx\nx'
-test_output 'LEFTSTRING F1=@sval("F",1)\nGETEXP F1' "$(printf 'Circular reference in seval (cell F1)\\n%.0s' 1 2)@sval(\"F\",1)"
+test_output 'LEFTSTRING F1=@sval("F",1)\nGETEXP F1' "Circular reference in seval (cell F1)\n@sval(\"F\",1)"
 
 ### the formulas are loaded before the cells they need
 test_load 'leftstring F1 = @fmt(H4,H2)\nleftstring F2 = @chr(H2+60)\nleftstring F3 = @replace(C3,H3,H5)\nleftstring F4 = @sval(H5,H1)' 'GETSTRING F1:F4' '5.00\nA\nCdef\none'
@@ -118,7 +119,7 @@ test_keys 'leftstring F1 = @fmt("%.2f",H1)'         H1 $'=2\nu' '1.00'
 test_keys 'leftstring F1 = @chr(H2+60)'             H2 $'=6\n' 'B'
 test_keys 'leftstring F1 = @replace(C3,"abc","Z")'  C3 $'\\abcabc\n' 'ZZ'
 test_keys 'leftstring F1 = @replace(C3,H3,"Z")'     H3 $'\\def\n' 'abcZ'
-test_keys 'leftstring F1 = @replace(C3,H3,"Z")'     H3 $'x' ''
+test_keys 'leftstring F1 = @replace(C3,H3,"Z")'     H3 $'x' 'abcdef'
 test_keys 'leftstring F1 = @replace(C3,"abc",H3)'   H3 $'\\def\n' 'defdef'
 test_keys 'leftstring F1 = @sval("C",H1+1)'         H1 $'=2\n' 'abcdef'
 test_keys 'leftstring F1 = @sval(H5,3)'             H5 $'\\H\n' 'abc'

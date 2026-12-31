@@ -1043,6 +1043,10 @@ void EvalBottomUp() {
 
     // step 3
     while (eval_pass(graph_changes));
+
+    // the ones that remain are part of a circular reference, or depend on one of them
+    for (v = graph->vertices; v != NULL; v = v->next)
+        if (! v->eval_visited && v->ent->expr) v->ent->cellerror = CELLERROR;
 }
 
 

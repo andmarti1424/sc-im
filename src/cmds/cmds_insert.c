@@ -206,6 +206,10 @@ void do_insertmode(struct block * sb) {
         if (content[0] == L'"') {
             del_wchar(content, 0);
         } else if (insert_edit_submode != '=' && content[0] != L'"') {
+            // the quotes of the text need a backslash. it might have been typed
+            int i;
+            for (i = 0; content[i] != L'\0' && wcslen(content) < BUFFERSIZE - 3; i++)
+                if (content[i] == L'"' && content[i-1] != L'\\') add_wchar(content, L'\\', i++);
             add_wchar(content, L'\"', 0);
             add_wchar(content, L'\"', wcslen(content));
         }

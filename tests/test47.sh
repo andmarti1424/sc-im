@@ -101,8 +101,8 @@ test_export() {
 
 ### text and number: both are exported. a date is exported alone, as in the screen, and an error too
 YEAR=$(date -d @1 +%Y)
-test_export csv ''  "center 5.00,left 5.00,1.00,text\n     ERROR,right -3.00,a text that is longer than the column\n$YEAR,zero 0.00,\"comma 1,234.50\""
-test_export tab ''  "center 5.00\tleft 5.00\t1.00\ttext\n     ERROR\tright -3.00\ta text that is longer than the column\n$YEAR\tzero 0.00\t\"comma 1,234.50\""
+test_export csv ''  "center 5.00,left 5.00,1.00,text\nERROR,right -3.00,a text that is longer than the column\n$YEAR,zero 0.00,\"comma 1,234.50\""
+test_export tab ''  "center 5.00\tleft 5.00\t1.00\ttext\nERROR\tright -3.00\ta text that is longer than the column\n$YEAR\tzero 0.00\t\"comma 1,234.50\""
 test_export mkd ''  "| center 5.00 |  left 5.00 |       1.00 |       text |
 |-----------:|-----------:|-----------:|-----------:|
 |      ERROR | right -3.00 | a text that is longer than the column |            |
@@ -113,12 +113,12 @@ test_export txt ''  "center5.00left  5.00      1.00      text\n     ERROR     -3
 test_export tex ''  "% ** sc-im spreadsheet output
 \\\\begin{tabular}{cccc}
 center 5.00&left 5.00&      1.00&text\\\\\\\\
-     ERROR&right -3.00&a text that is longer than the column&\\\\\\\\
-$YEAR&zero 0.00&\"comma 1,234.50\"&
+ERROR&right -3.00&a text that is longer than the column&\\\\\\\\
+$YEAR&zero 0.00&comma 1,234.50&
 \\\\end{tabular}
 % ** end of sc-im spreadsheet output"
 # text formula, and special characters
-test_export csv 'LET A0=6\nLEFTSTRING A0=D0#"!"\nLET B0=7\nLEFTSTRING B0="a,b"\nRECALC' "text! 6.00,\"a,b 7.00\",1.00,text\n     ERROR,right -3.00,a text that is longer than the column\n$YEAR,zero 0.00,\"comma 1,234.50\""
+test_export csv 'LET A0=6\nLEFTSTRING A0=D0#"!"\nLET B0=7\nLEFTSTRING B0="a,b"\nRECALC' "text! 6.00,\"a,b 7.00\",1.00,text\nERROR,right -3.00,a text that is longer than the column\n$YEAR,zero 0.00,\"comma 1,234.50\""
 # the text of the cell is not modified when exporting
 test_output 'LEFTSTRING E0="  a"\nEXECUTE "e! csv /dev/null"\nGETSTRING E0' 'Illegal numeric expression\nFile "/dev/null" written\n  a'
 

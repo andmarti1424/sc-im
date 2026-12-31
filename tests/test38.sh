@@ -120,7 +120,7 @@ for f in year month day hour minute second; do
     test_output "LET F1=@$f(10^20)\nLET F2=1\nGETNUM F2" "@$f: date out of range\n1"
 done
 test_output 'LET F1=@year(0-10^300)\nLET F2=1\nGETNUM F2' '@year: date out of range\n1'
-test_output 'LEFTSTRING F1=@date(10^20,"%Y")\nLET F2=1\nGETNUM F2' '@date: date out of range\n@date: date out of range\n1'
+test_output 'LEFTSTRING F1=@date(10^20,"%Y")\nLET F2=1\nGETNUM F2' '@date: date out of range\n1'
 test_file 'let A0 = @year(B0)\nlet B0 = 10^20' 'GETNUM A0' '@year: date out of range\nERROR'
 
 ### issue 875: export. $1 cells. $2 format. $3 expected file

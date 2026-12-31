@@ -114,6 +114,9 @@ WINDOW * input_win;
 WINDOW * input_pad;
 SCREEN * sstdout;
 
+int error_count = 0; // number of errors that were shown
+int hold_errors = 0; // set to not show them, as when a formula is evaluated again just to know what it depends on
+
 /* for the "show_cursor" option */
 int status_line_empty;
 int curwinrow, curwincol;
@@ -280,6 +283,10 @@ int ui_getch_b(wint_t * wd) {
  */
 
 void ui_sc_msg(char * s, int type, ...) {
+    if (type == ERROR_MSG) {
+        if (hold_errors) return;
+        error_count++;
+    }
     if (get_conf_int("quiet")) return;
     if (type == DEBUG_MSG && ! get_conf_int("debug")) return;
     va_list args;

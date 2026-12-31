@@ -24,6 +24,15 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/31/2026:
+            Double quotes of a text are just one character for @len, @substr, @replace, etc. They can be typed without a backslash
+            Dates and times of xlsx files are shown as in Excel: d/m/yyyy or h:mm have just the digits that are needed
+            Cells of a circular reference show ERROR after a recalc
+            @replace returns the same text if the text to replace is empty
+            @ext returns the whole first line, with any length
+            The errors of a text formula are shown just once when it is entered
+            No spaces before ERROR when exporting to csv, tab and tex, and no quotes in texts with a comma in tex
+            Reviewed the expected results of the tests. Added test63.
+
             Show the reason when a command run with :! can not be executed. It also removed the backup and wrote the history
             Added test62.
 

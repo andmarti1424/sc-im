@@ -90,6 +90,8 @@ void ui_bail(lua_State *L, char * msg);
 #endif
 char * ui_query(char * initial_msg);
 void ui_start_colors();
+extern int error_count;
+extern int hold_errors;
 void ui_sc_msg(char * s, int type, ...);
 
 void ui_set_ucolor(WINDOW * w, struct ucolor * uc, int bg_override);

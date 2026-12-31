@@ -84,6 +84,8 @@ void label(struct ent * v, char * s, int flushdir);
 void line_reserve(size_t size);
 void line_add_str(const char * s);
 void line_add_char(char c);
+void line_add_escaped(const char * s);
+void line_add_quoted(const char * s);
 void decodev(struct ent_ptr v);
 char * coltoa(int col);
 void decompile_list(struct enode * p);

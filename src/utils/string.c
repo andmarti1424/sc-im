@@ -553,3 +553,20 @@ int count_width_widestring(const wchar_t * s, int p) {
     }
     return n;
 }
+
+
+/**
+ * \brief Remove the backslash that is before each double quote
+ * \details Texts are written like this in formulas and commands: "5\" pipe". See line_add_escaped()
+ * \param[in] str
+ * \return none
+ */
+void unescape_quotes(char * str) {
+    char * out = str;
+    if (str == NULL) return;
+    for (; *str != '\0'; str++) {
+        if (str[0] == '\\' && str[1] == '"') str++;
+        *out++ = *str;
+    }
+    *out = '\0';
+}

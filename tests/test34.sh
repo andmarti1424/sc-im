@@ -112,12 +112,12 @@ test_output "LEFTSTRING F1=@stindex(${T2}C1:C4,@getent(2,7))\nLET F2=@index(${T2
 test_output "LEFTSTRING F1=@stindex(${T2}B1:C4,2,2)\nRECALC\nGETSTRING F1" 'two-c2'
 test_output "LEFTSTRING F1=@stindex(${T2}C1:C4,2,1)\nRECALC\nGETSTRING F1" 'two-c2'
 test_output "LEFTSTRING F1=@stindex(${T2}A3:C3,1,3)\nRECALC\nGETSTRING F1" 'two-c3'
-# same message as @index. it was a segfault
-test_output "LEFTSTRING F1=@stindex(B1:C4,2)\nGETEXP F1" "$(printf 'Improper indexing operation\\n%.0s' 1 2)@stindex(B1:C4,2)"
+# same message as @index, shown once. it was a segfault
+test_output "LEFTSTRING F1=@stindex(B1:C4,2)\nGETEXP F1" "Improper indexing operation\n@stindex(B1:C4,2)"
 # out of range, or a cell with no text
 test_output "LEFTSTRING F1=@stindex(C1:C4,9)#\"x\"\nLEFTSTRING F2=@stindex(C1:C4,0)#\"x\"\nLEFTSTRING F3=@stindex(D1:D4,2)#\"x\"\nRECALC\nGETSTRING F1\nGETSTRING F2\nGETSTRING F3" 'x\nx\nx'
-# circular
-test_output 'LEFTSTRING C2=@stindex(C1:C4,1)\nRECALC\nGETSTRING C1\nGETEXP C2' "$(printf 'Circular reference in seval (cell C2)\\n%.0s' 1 2 3)one-c1\n@stindex(C1:C4,1)"
+# circular. it is shown when it is entered, and in the recalc
+test_output 'LEFTSTRING C2=@stindex(C1:C4,1)\nRECALC\nGETSTRING C1\nGETEXP C2' "$(printf 'Circular reference in seval (cell C2)\\n%.0s' 1 2)one-c1\n@stindex(C1:C4,1)"
 # same position but in other sheet is not
 test_output "LEFTSTRING C2=@stindex(${T2}C1:C4,2)\nRECALC\nGETSTRING C2" 'two-c2'
 

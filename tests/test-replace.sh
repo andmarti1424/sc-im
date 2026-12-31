@@ -39,16 +39,16 @@ recalc\n
 getnum b57
 '
 export IFS=$'\n'
+# the error is shown once each time that the cell is evaluated: when it is entered, and in each recalc.
+# if the text to replace is empty nothing is replaced, as SUBSTITUTE does in Excel
 EXP="\
-Circular reference in seval\n\
-Circular reference in seval\n\
 Circular reference in seval\n\
 Circular reference in seval\n\
 Circular reference in seval\n\
 Circular reference in seval\n\
 aaa:bb\n\
 aaacbb\n\
-\n\
+aaa:bb\n\
 aaa:bb\n\
 aaabb
 "

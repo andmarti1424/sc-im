@@ -65,6 +65,7 @@ int clean_carrier(char * string);
 char * xstrtok(char * line, char * delims);
 int count_word_occurrences(char * s, char * word, int overlap);
 char * str_replace ( const char * string, const char * substr, const char * replacement);
+void unescape_quotes(char * str);
 void uppercase(char * sPtr);
 int sc_isprint(int d);
 int count_width_widestring(const wchar_t * s, int p);

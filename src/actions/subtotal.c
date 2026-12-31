@@ -96,9 +96,9 @@ static void group_name(struct ent * p, char * name, int size) {
 
     if (p->label != NULL) {
         char * c;
-        // labels already have a backslash before the quotes that were entered. add it if there is not
+        // it is written in a command, so the quotes need a backslash
         for (c = p->label; *c && n < size - 2; c++) {
-            if (*c == '"' && (c == p->label || *(c-1) != '\\')) name[n++] = '\\';
+            if (*c == '"') name[n++] = '\\';
             name[n++] = *c;
         }
         name[n] = '\0';

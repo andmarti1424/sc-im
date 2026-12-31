@@ -1214,12 +1214,8 @@ void import_text(int r, int c, const char * text) {
     linelim = 0;
     line_add_str("label ");
     line_add_str(v_name(r, c));
-    line_add_str("=\"");
-    for (; *text != '\0'; text++) {
-        if (*text == '"') line_add_char('\\'); // that is how they are kept in the cells
-        line_add_char(*text);
-    }
-    line_add_char('"');
+    line_add_char('=');
+    line_add_quoted(text);
     linelim = 0;
     yyparse();
     linelim = -1;
@@ -1944,7 +1940,7 @@ void export_latex(char * fname, int r0, int c0, int rn, int cn, int verbose) {
                     }
                 }
                 if (error != NULL) {
-                    (void) fprintf (f, "%*s", roman->cur_sh->fwidth[col], error);
+                    (void) fprintf (f, "%s", error);
                 } else if (cell_has_text(*pp)) {
                     char * s = join_text_and_number(*pp, field, 1);
                     unspecial(f, s, coldelim);
@@ -1970,8 +1966,7 @@ void export_latex(char * fname, int r0, int c0, int rn, int cn, int verbose) {
 /**
  * \brief unspecial()
  *
- * \details Unspecial (backquotes - > ") things that are special
- * chars in a table
+ * \details Add a backslash to the chars that are special in a table
  *
  * \param[in] f file pointer
  * \param[in] srt string pointer
@@ -1980,10 +1975,6 @@ void export_latex(char * fname, int r0, int c0, int rn, int cn, int verbose) {
  * \return none
  */
 void unspecial(FILE * f, char * str, int delim) {
-    int backquote = 0;
-
-    if (str_in_str(str, ",") != -1) backquote = 1;
-    if (backquote) putc('\"', f);
     if (*str == '\\') str++; // delete wheeling string operator, OK?
     while (*str) {
         // for LATEX export
@@ -1993,7 +1984,6 @@ void unspecial(FILE * f, char * str, int delim) {
         putc(*str, f);
         str++;
     }
-    if (backquote) putc('\"', f);
 }
 
 
@@ -2008,12 +1998,11 @@ void unspecial(FILE * f, char * str, int delim) {
  */
 static void write_csv_field(FILE * f, const char * str, char delim) {
     // a text like "\-" fills the cell with that character
-    if (str[0] == '\\' && str[1] != '\0' && str[1] != '"' && str[2] == '\0') str++;
+    if (str[0] == '\\' && str[1] != '\0' && str[2] == '\0') str++;
 
     int quoted = strchr(str, ',') != NULL || strchr(str, delim) != NULL || strchr(str, '"') != NULL;
     if (quoted) putc('"', f);
     for (; *str != '\0'; str++) {
-        if (str[0] == '\\' && str[1] == '"') continue; // the quotes are kept like that in the cells
         if (*str == '"') putc('"', f);
         putc(*str, f);
     }
@@ -2076,7 +2065,7 @@ int export_delim(char * fname, char coldelim, int r0, int c0, int rn, int cn, in
                     }
                 }
                 if (error != NULL) {
-                    (void) fprintf (f, "%*s", sh->fwidth[col], error);
+                    (void) fprintf (f, "%s", error);
                 } else {
                     char * s = join_text_and_number(*pp, field, 0);
                     write_csv_field(f, s, coldelim);

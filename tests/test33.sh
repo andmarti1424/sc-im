@@ -130,8 +130,8 @@ LONG="LEFTSTRING B0=\"echo \"\nLEFTSTRING B1=\"$A\"\nLEFTSTRING B2=\" | wc -c; t
 test_output "${LONG}LEFTSTRING B4=B0#B3#B2\nRECALC\nLET A0=@ston(@ext(B4,A1))\nRECALC\nRECALC\nGETNUM A0" '2101'
 test_output "${LONG}LEFTSTRING B4=B0#B3#B3#B3#B2\nRECALC\nLET A0=@ston(@ext(B4,A1))\nRECALC\nRECALC\nGETNUM A0" '6301'
 test_output "${LONG}LEFTSTRING B4=B0#B3#B2\nRECALC\nLET A0=@ston(@ext(B4,A1))\n$OFF\nGETEXP A0" '@ston(@ext(B4,A1))'
-# just the first 1022 characters of the result are used
-test_output "${LONG}LEFTSTRING B4=B0#B3\nRECALC\nLET A0=@slen(@ext(B4,A1))\nRECALC\nRECALC\nGETNUM A0" '1022'
+# the result is the first line, with any length: 2100 characters, a space and the 5
+test_output "${LONG}LEFTSTRING B4=B0#B3\nRECALC\nLET A0=@slen(@ext(B4,A1))\nRECALC\nRECALC\nGETNUM A0" '2102'
 
 ### number of executions, with the keyboard. $1 keys after entering the formula. $2 executions
 # it is run once when entering the formula, and once more each time that all or the cell is evaluated again

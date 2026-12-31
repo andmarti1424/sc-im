@@ -89,7 +89,7 @@ test_same() {
 }
 
 ### double quotes
-test_import '"2228 County Road I""22",x\n'      'GETSTRING A0:B0'   '2228 County Road I\\"22\nx'
+test_import '"2228 County Road I""22",x\n'      'GETSTRING A0:B0'   '2228 County Road I"22\nx'
 test_same   '"2228 County Road I""22",x\n'
 test_same   'a,"7194 ""O"" St","""all"""\n'
 test_same   '"""",""""""\nx,y\n'

@@ -1071,6 +1071,7 @@ struct enode * new_const(int op, double a1) {
  * \return struct enode *
  */
 struct enode * new_str(char * s) {
+    unescape_quotes(s);
     struct enode * p;
     //if (freeenodes) {    /* reuse an already free'd enode */
     //    p = freeenodes;
@@ -1743,6 +1744,8 @@ static int text_to_date(const char * text, const char * fmt, double * value) {
         for (i = 0; f[i] != '\0'; i++) {
             if (f[i] != '%' || f[i+1] == '\0') continue;
             i++;
+            // %-d is a day without a zero. when reading a date it is the same as %d
+            if (f[i] == '-') memmove(f + i, f + i + 1, strlen(f + i));
             if (f[i] == 'y' || f[i] == 'Y') f[i] = *year;
         }
         res = read_date(text, f, value);
@@ -1760,6 +1763,7 @@ static char date_order(const char * fmt) {
     char first = 0;
     for (; *fmt != '\0'; fmt++) {
         if (*fmt != '%' || *++fmt == '\0') continue;
+        if (*fmt == '-' && *++fmt == '\0') break;
         if (strchr("yYF", *fmt)) return first ? first : 'y';
         if (strchr("de", *fmt)) return first ? first : 'd';
         if (strchr("mbBhD", *fmt)) return 'm';
@@ -1880,6 +1884,7 @@ void slet(struct roman * roman, struct sheet * sh, struct ent * v, struct enode 
     char * p;
     if (v->row == sh->currow && v->col == sh->curcol) cellassign = 1;
     exprerr = 0;
+    int errors = error_count;
     // if not rejected here, it would depend on the value of other cells, that might not be loaded yet
     int is_mixed = text_formula_returns(se) == (RETURNS_TEXT | RETURNS_NUMBER);
 
@@ -1959,10 +1964,12 @@ void slet(struct roman * roman, struct sheet * sh, struct ent * v, struct enode 
         efree(v->expr);
         v->expr = se;
 
-        hold_external++;                         // it was already evaluated above
+        hold_external++;                         // it was already evaluated above, and its errors were shown
+        hold_errors = error_count != errors;
         has_lua = 0;
         p = seval(sh, v, se, 1);                 /* ADDED for #652 - here we store the cell dependences in a graph */
         hold_external--;
+        hold_errors = 0;
         if (p) scxfree(p);                    /***/
 
         // shown until the formula is evaluated. not done in let(), as the text of the cell would be lost
@@ -2512,6 +2519,32 @@ void line_add_char(char c) {
 
 
 /**
+ * \brief Add a text to line, with a backslash before each double quote
+ * \details That is how quotes are written in formulas and commands. It is removed by unescape_quotes()
+ * \param[in] s
+ * \return none
+ */
+void line_add_escaped(const char * s) {
+    for (; *s != '\0'; s++) {
+        if (*s == '"') line_add_char('\\');
+        line_add_char(*s);
+    }
+}
+
+
+/**
+ * \brief Add a text to line, between double quotes
+ * \param[in] s
+ * \return none
+ */
+void line_add_quoted(const char * s) {
+    line_add_char('"');
+    line_add_escaped(s);
+    line_add_char('"');
+}
+
+
+/**
  * \brief decodev()
  * \param[in] v
  * \return none
@@ -2632,9 +2665,7 @@ void decompile(struct enode *e, int priority) {
             break;
 
     case O_SCONST:
-            line_add_char('"');
-            line_add_str(e->e.s);
-            line_add_char('"');
+            line_add_quoted(e->e.s);
             break;
 
     case SUM    : index_arg("@sum", e); break;
@@ -2985,9 +3016,8 @@ void edits(struct sheet * sh, int row, int col, int saveinfile) {
     if (p->flags & is_strexpr && p->expr) {
     editexp(sh, row, col);
     } else if (p->label) {
-        if (saveinfile) line_add_char('"');
-        line_add_str(p->label);
-        if (saveinfile) line_add_char('"');
+        if (saveinfile) line_add_quoted(p->label);
+        else line_add_escaped(p->label);
     } else {
         line_add_char('"');
     }

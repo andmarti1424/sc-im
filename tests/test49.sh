@@ -65,14 +65,21 @@ CIRC='let A0 = A1+1\nlet A1 = A2+1\nlet A2 = A0+1\nlet A3 = A4+1\nlet A4 = 7\nle
 write_file "$CIRC"
 MSG='Circular reference in eval (cell A0)\nCircular reference in eval (cell B0)\nCircular reference in eval (cell A0)\n'
 test_eval ${NAME}_in.sc 'GETNUM A3:A4\nGETNUM B2\nGETNUM C1' "$MSG"'8\n7\n11\n3'
-test_eval ${NAME}_in.sc 'GETNUM A0:A2\nRECALC\nRECALC\nGETNUM A0:A2\nGETNUM B0:B2' "$MSG"'ERROR\nERROR\nERROR\nERROR\nERROR\nERROR\n0\nERROR\n11'
+test_eval ${NAME}_in.sc 'GETNUM A0:A2\nRECALC\nRECALC\nGETNUM A0:A2\nGETNUM B0:B2' "$MSG"'ERROR\nERROR\nERROR\nERROR\nERROR\nERROR\nERROR\nERROR\n11'
+# a cell that uses itself, in any way, is an error too
+for f in 'B0+1' '@sum(B0:B1)' '@sum(A0:C3)' '@if(A0>0,B0,1)' '@nval("B",0)' '@getent(0,1)' '@getent(@myrow,@mycol)'; do
+    write_file "let A0 = 1\nlet B0 = $f\nlet C5 = B0+1\nlet C6 = 2"
+    CMD='RECALC\nGETNUM B0\nGETNUM C5:C6\nLET B0=5\nRECALC\nGETNUM B0\nGETNUM C5'
+    assert "output ${NAME}_in.sc \"\$CMD\" | grep -v '^Circular'" 'ERROR\nERROR\n2\n5\n6'
+done
+write_file "$CIRC"
 # it is fixed later
 test_eval ${NAME}_in.sc 'LET A2 = 1\nRECALC\nGETNUM A0:A2\nGETNUM B1' "$MSG"'3\n2\n1\n6'
 
 # errors go through all the chain
 write_file 'let A0 = A1+1\nlet A1 = A2+1\nlet A2 = 1/A3\nlet A3 = 0'
 test_eval ${NAME}_in.sc 'RECALC\nEXECUTE "e! csv '${NAME}'_out.csv"' 'File "'${NAME}'_out.csv" written'
-assert "tr -d ' ' < ${NAME}_out.csv" 'ERROR\nERROR\nERROR\n0.00'
+assert "cat ${NAME}_out.csv" 'ERROR\nERROR\nERROR\n0.00'
 rm -f ${NAME}_out.csv
 
 # a cell used many times, and a cell that uses the same one more than once

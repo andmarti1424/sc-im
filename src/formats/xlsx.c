@@ -158,7 +158,7 @@ static char * get_xlsx_format_code(xmlDocPtr doc_styles, int id) {
 
 /**
  * \brief Convert the code of a number format to a format of strftime, if it is a date or a time
- * \details Ex: yyyy-mm-dd hh:mm:ss is "%Y-%m-%d %H:%M:%S". Dates with "/" are always shown as "%d/%m/%Y"
+ * \details Ex: yyyy-mm-dd h:mm is "%Y-%m-%d %-H:%M"
  * \param[in] code
  * \param[out] out
  * \param[in] size of out
@@ -166,7 +166,7 @@ static char * get_xlsx_format_code(xmlDocPtr doc_styles, int id) {
  */
 static int xlsx_code_to_strftime(const char * code, char * out, size_t size) {
     const char * p = code, * q;
-    int type = 0, slash = 0, seconds = 0, after_hour = 0;
+    int type = 0, after_hour = 0;
     size_t len = 0;
     int ampm = strcasestr(code, "AM/PM") != NULL || strcasestr(code, "A/P") != NULL;
     out[0] = '\0';
@@ -210,18 +210,14 @@ static int xlsx_code_to_strftime(const char * code, char * out, size_t size) {
                 if (n < 3 && (after_hour || tolower((unsigned char) *q) == 's')) ch = 'i';
             }
             add = ch == 'y' ? (n > 2 ? "%Y" : "%y") :
-                  ch == 'm' ? (n > 3 ? "%B" : n == 3 ? "%b" : "%m") :
-                  ch == 'd' ? (n > 3 ? "%A" : n == 3 ? "%a" : "%d") :
-                  ch == 'h' ? (ampm ? "%I" : "%H") :
+                  ch == 'm' ? (n > 3 ? "%B" : n == 3 ? "%b" : n == 2 ? "%m" : "%-m") :
+                  ch == 'd' ? (n > 3 ? "%A" : n == 3 ? "%a" : n == 2 ? "%d" : "%-d") :
+                  ch == 'h' ? (n > 1 ? (ampm ? "%I" : "%H") : (ampm ? "%-I" : "%-H")) :
                   ch == 'i' ? "%M" : "%S";
             type |= strchr("ymd", ch) != NULL ? HAS_DATE : HAS_TIME;
             after_hour = ch == 'h';
-            if (ch == 's') {
-                seconds = 1;
-                if (p[n] == '.' && p[n+1] == '0') for (n++; p[n] == '0'; n++); // parts of a second are not shown
-            }
+            if (ch == 's' && p[n] == '.' && p[n+1] == '0') for (n++; p[n] == '0'; n++); // parts of a second are not shown
         } else {
-            if (*p == '/') slash = 1;
             if (*p == '%') out[len++] = '%';
             out[len++] = *p;
         }
@@ -232,8 +228,6 @@ static int xlsx_code_to_strftime(const char * code, char * out, size_t size) {
         p += n;
     }
     out[len] = '\0';
-    if (type & HAS_DATE && slash)
-        snprintf(out, size, "%%d/%%m/%%Y%s", ! (type & HAS_TIME) ? "" : seconds ? " %H:%M:%S" : " %H:%M");
     return type;
 }
 
@@ -249,15 +243,13 @@ static int xlsx_code_to_strftime(const char * code, char * out, size_t size) {
 static int get_xlsx_date_format(xmlDocPtr doc_styles, int style, char * out, size_t size) {
     int id = get_xlsx_format_id(doc_styles, style), type = 0;
     char * code;
-    if (id > 13 && id < 18) {
-        snprintf(out, size, "%%d/%%m/%%Y");
-        return HAS_DATE;
-    } else if (id > 17 && id < 22) {
-        snprintf(out, size, "%%H:%%M:%%S");
-        return HAS_TIME;
-    } else if (id == 22) {
-        snprintf(out, size, "%%d/%%m/%%Y %%H:%%M");
-        return HAS_DATE | HAS_TIME;
+    // the predefined ones are not in the file. 14 and 22 depend on the regional settings
+    static const char * codes[] = { "dd/mm/yyyy", "d-mmm-yy", "d-mmm", "mmm-yy", "h:mm AM/PM", "h:mm:ss AM/PM", "h:mm", "h:mm:ss",
+                                    "dd/mm/yyyy h:mm" };
+    if (id >= 14 && id <= 22) {
+        type = xlsx_code_to_strftime(codes[id-14], out, size);
+    } else if (id == 45 || id == 47) {
+        type = xlsx_code_to_strftime("mm:ss", out, size);
     } else if (id > 0 && (code = get_xlsx_format_code(doc_styles, id)) != NULL) {
         type = xlsx_code_to_strftime(code, out, size);
         xmlFree(code);
@@ -716,7 +708,7 @@ int export_xlsx(char * filename) {
                         strcpy(sc_format, &((*pp)->format[1]));
 
                         static const char * codes[][2] = {
-                            {"%Y", "yyyy"}, {"%y", "yy"}, {"%m", "mm"}, {"%b", "mmm"}, {"%B", "mmmm"},
+                            {"%-d", "d"}, {"%-m", "m"}, {"%-H", "h"}, {"%-I", "h"}, {"%Y", "yyyy"}, {"%y", "yy"}, {"%m", "mm"}, {"%b", "mmm"}, {"%B", "mmmm"},
                             {"%d", "dd"}, {"%a", "ddd"}, {"%A", "dddd"}, {"%H", "hh"}, {"%I", "hh"},
                             {"%M", "mm"}, {"%S", "ss"}, {"%p", "AM/PM"}
                         };
@@ -757,9 +749,7 @@ int export_xlsx(char * filename) {
                         worksheet_write_number(worksheet, row-1, col, (*pp)->v, format);
 
                     } else if ((*pp)->label) {
-                        char * text = str_replace((*pp)->label, "\\\"", "\""); // that is how quotes are kept in the cells
-                        worksheet_write_string(worksheet, row-1, col, text, format);
-                        free(text);
+                        worksheet_write_string(worksheet, row-1, col, (*pp)->label, format);
                     }
                     /* TODO: handle hidden rows and columns? */
                 }
