@@ -103,7 +103,7 @@ test_output $F 'YANKAREA {"main"}!A1:A1 "a"\nGOTO E0\nPASTEYANKED {"main"} 0 "a"
 
 ### errors
 # what depends on them, and a cell with an error
-test_output $F 'LET E0=A5+1\nLET E1=@nval("data 1","C",0)\nRECALC\nGETNUM E0:E1'     'REF\nINVALID'
+test_output $F 'LET E0=A5+1\nLET E1=@nval("data 1","C",0)\nRECALC\nGETNUM E0:E1'     'REF\nERROR'
 # the formula remains, and works once the sheet exists
 test_output $F 'LET E0=@nval("new","B",0)\nLEFTSTRING E1=@sval("new","B",1)\nGETEXP E0\nnewsheet "new"\nmovetosheet "new"\nLET B0=7\nLEFTSTRING B1="t"\nmovetosheet "main"\nRECALC\nGETNUM E0\nGETSTRING E1' '@nval("new","B",0)\n7\nt'
 # the cell uses itself

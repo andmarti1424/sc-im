@@ -62,6 +62,7 @@
 #include "../graph.h"
 #ifdef UNDO
 #include "../undo.h"
+#include "../trigger.h"
 #include "../interp.h"
 #include "../format.h"
 #include "../function.h"
@@ -1363,11 +1364,36 @@ void del_selected_cells(struct sheet * sh) {
 void enter_cell_content(struct sheet * sh, int r, int c, char * submode,  wchar_t * content) {
     (void) swprintf(interp_line, BUFFERSIZE, L"%s %s = %ls", submode, v_name(r, c), content);
     send_to_interp(interp_line);
-    if (get_conf_int("autocalc") && ! session->cur_doc->loading) {
-        external_done = *ATBL(sh, sh->tbl, r, c);
-        EvalRange(sh, r, c, r, c);
-        external_done = NULL;
-    }
+    eval_entered_cell(sh, r, c);
+}
+
+
+/**
+ * \brief Evaluate a cell that was just entered, and the ones that need it, if autocalc is set
+ * \param[in] struct sheet * sh
+ * \param[in] r
+ * \param[in] c
+ * \return none
+ */
+void eval_entered_cell(struct sheet * sh, int r, int c) {
+    if (! get_conf_int("autocalc") || session->cur_doc->loading) return;
+    struct ent * previous = external_done;
+    external_done = *ATBL(sh, sh->tbl, r, c);
+    EvalRange(sh, r, c, r, c);
+    external_done = previous;
+}
+
+
+/**
+ * \brief Send to the interpreter a command of a script: what is received with a pipe, or with --nocurses
+ * \param[in] command
+ * \return none
+ */
+int from_script = 0; // set while it runs. see eval_entered_cell in gram.y
+void send_script_command(wchar_t * command) {
+    from_script = 1;
+    send_to_interp(command);
+    from_script = 0;
 }
 
 
@@ -2576,36 +2602,56 @@ void fix_col_frozen(struct sheet * sh, int deltac, int ci, int cf) {
 
 
 /**
-* \brief convert_string_to_number
-* \details converts string content of range of cells to numeric value
-* \return 0 on success; -1 on error
-*/
+ * \brief Convert the texts of a range that are a number to that number
+ * \details The spaces of the text are ignored. Other texts, and the formulas, do not change
+ * \param[in] r0
+ * \param[in] c0
+ * \param[in] rn
+ * \param[in] cn
+ * \return number of cells that were converted
+ */
 int convert_string_to_number(int r0, int c0, int rn, int cn) {
     struct roman * roman = session->cur_doc;
-    int row, col;
-    register struct ent ** pp;
-    wchar_t out[FBUFLEN] = L"";
+    struct sheet * sh = roman->cur_sh;
+    int row, col, converted = 0;
+#ifdef UNDO
+    extern struct ent_ptr * deps;
+    create_undo_action();
+    ents_that_depends_on_range(sh, r0, c0, rn, cn);
+    copy_to_undostruct(sh, r0, c0, rn, cn, UNDO_DEL, HANDLE_DEPS, NULL);
+#endif
+
     for (row = r0; row <= rn; row++) {
-        // ignore hidden rows
-        //if (row_hidden[row]) continue;
-
-        for (pp = ATBL(roman->cur_sh, roman->cur_sh->tbl, row, col = c0); col <= cn; col++, pp++) {
-            // ignore hidden cols
-            //if (col_hidden[col]) continue;
-
-            if (*pp) {
-                // If a string exists
-                if ((*pp)->label) {
-                    char * num = str_replace((*pp)->label," ","");
-                    (*pp)->label[0] = '\0';
-                    swprintf(out, BUFFERSIZE, L"let %s%d=%s", coltoa(col), row, num);
-                    send_to_interp(out);
-                    free(num);
-                }
+        for (col = c0; col <= cn; col++) {
+            struct ent * p = *ATBL(sh, sh->tbl, row, col);
+            if (p == NULL || p->label == NULL || p->expr) continue;
+            char * num = str_replace(p->label, " ", "");
+            if (isnumeric(num) && ! locked_cell(sh, row, col)) {
+                label(p, "", -1); // the text is removed
+                p->flags &= ~(is_label | is_leftflush);
+                p->v = strtod(num, NULL);
+                p->cellerror = CELLOK;
+                p->flags |= (is_changed | is_valid);
+                if (p->trigger && (p->trigger->flag & TRG_WRITE) == TRG_WRITE) do_trigger(p, TRG_WRITE);
+                converted++;
             }
+            free(num);
         }
     }
-    return 0;
+
+#ifdef UNDO
+    if (converted) {
+        copy_to_undostruct(sh, r0, c0, rn, cn, UNDO_ADD, HANDLE_DEPS, NULL);
+        end_undo_action();
+    } else dismiss_undo_item(NULL);
+    if (deps != NULL) free(deps);
+    deps = NULL;
+#endif
+    if (converted) {
+        roman->modflg++;
+        if (get_conf_int("autocalc")) EvalRange(sh, r0, c0, rn, cn);
+    }
+    return converted;
 }
 
 

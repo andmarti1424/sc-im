@@ -68,6 +68,7 @@
 #include "cmds/cmds.h"
 #include "format.h"
 #include "conf.h"
+#include "file.h"      // for cell_error_name
 #include "tui.h"
 #include "range.h"
 #include "xmalloc.h" // for scxfree
@@ -1401,7 +1402,7 @@ void str_search(struct sheet * sh, char * s, int firstrow, int firstcol, int las
             *line = '\0';
             if (p) {
                 if (p->cellerror)
-                    sprintf(line, "%s", p->cellerror == CELLERROR ? "ERROR" : p->cellerror == CELLREF ? "REF" : "INVALID");
+                    sprintf(line, "%s", cell_error_name(p));
                 else if (p->flags & is_valid) {
                     if (p->format) {
                         if (*(p->format) == ctl('d')) {

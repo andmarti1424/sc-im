@@ -49,6 +49,7 @@
 #include <unistd.h>
 #include "sc.h"
 #include "conf.h"
+#include "file.h"      // for cell_error_name
 #include "main.h"
 #include "interp.h"
 #include "macros.h"
@@ -80,7 +81,7 @@ void getnum(struct sheet * sh, int r0, int c0, int rn, int cn, FILE * fd) {
             p = *pp;
             if (p) {
                 if (p->cellerror) {
-                    sprintf(line, "%s", (*pp)->cellerror == CELLERROR ? "ERROR" : (*pp)->cellerror == CELLREF ? "REF" : "INVALID");
+                    sprintf(line, "%s", cell_error_name(p));
                 } else if (p->flags & is_valid) {
                     sprintf(line, "%.15g", p->v);
                 }

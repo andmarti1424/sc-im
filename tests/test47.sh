@@ -123,7 +123,7 @@ test_export csv 'LET A0=6\nLEFTSTRING A0=D0#"!"\nLET B0=7\nLEFTSTRING B0="a,b"\n
 test_output 'LEFTSTRING E0="  a"\nEXECUTE "e! csv /dev/null"\nGETSTRING E0' 'Illegal numeric expression\nFile "/dev/null" written\n  a'
 
 ### clipboard
-test_output 'SET copy_to_clipboard_delimited_tab=1\nCCOPY A0:D2' "Illegal numeric expression\ncenter 5.00\tleft 5.00\t1.00\ttext\t\nERROR\tright -3.00\ta text that is longer than the column\t\t\n$YEAR\tzero 0.00\tcomma 1,234.50\t\tContent copied to clipboard"
+test_output 'SET copy_to_clipboard_delimited_tab=1\nCCOPY A0:D2' "Illegal numeric expression\ncenter 5.00\tleft 5.00\t1.00\ttext\nERROR\tright -3.00\ta text that is longer than the column\t\n$YEAR\tzero 0.00\tcomma 1,234.50\tContent copied to clipboard"
 test_output 'CCOPY A0:B2'   "Illegal numeric expression\ncenter5.00left  5.00\n     ERROR     -3.00\n      ${YEAR}zero  0.00Content copied to clipboard"
 # the columns are wider if it is needed
 test_output 'SET copy_to_clipboard_wysiwyg=0\nCCOPY A0:B2' "Illegal numeric expression\n  center5.00left    5.00\n       ERROR right -3.00\n        ${YEAR}zero    0.00Content copied to clipboard"

@@ -24,6 +24,12 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/31/2026:
+            With autocalc, LET, LABEL, LEFTSTRING and RIGHTSTRING update the values in scripts, with no need of RECALC
+            Cells that refer to one with an error show ERROR too, instead of INVALID
+            strtonum does not leave an empty text in the cell, does not change texts that are not a number, and has just one undo
+            Copy to the clipboard with tabs does not add a tab at the end of each row
+            Added test66.
+
             Fix paste of a row in other sheet: it replaced the current row, instead of inserting a new one
             Added test65.
 

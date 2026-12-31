@@ -54,6 +54,9 @@ extern struct block * lastcmd_buffer;
 
 int is_single_command (struct block * buf, long timeout);
 void enter_cell_content(struct sheet * sh, int r, int c, char * submode,  wchar_t * content);
+void eval_entered_cell(struct sheet * sh, int r, int c);
+extern int from_script;
+void send_script_command(wchar_t * command);
 void send_to_interp(wchar_t * oper);   // Send command to interpreter
 void chg_mode(char strcmd);            // Change mode function
 int modcheck();                        // Verify if open file has been modified

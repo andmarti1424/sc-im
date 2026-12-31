@@ -1206,6 +1206,10 @@ void EvalJustOneVertex(struct sheet * sh, struct ent * p, int rebuild_graph) {
 
     gmyrow=i; gmycol=j;
 
+    // the errors of a cell that was just entered were already shown
+    int held = hold_errors;
+    if (p == external_done) hold_errors = 1;
+
     // the dependencies are added again below, when evaluating the expression
     if (rebuild_graph) GraphRemoveEdges(sh, p);
 
@@ -1219,6 +1223,7 @@ void EvalJustOneVertex(struct sheet * sh, struct ent * p, int rebuild_graph) {
             cellerror = CELLOK;
             v = seval(sh, p, p->expr, rebuild_graph);
         }
+        hold_errors = held;
         p->cellerror = cellerror;
         if ( !v && !p->label) /* Everything's fine */
             return;
@@ -1241,6 +1246,7 @@ void EvalJustOneVertex(struct sheet * sh, struct ent * p, int rebuild_graph) {
             if (cellerror == CELLOK && ! isfinite(v))
                 cellerror = CELLERROR;
         }
+        hold_errors = held;
         if ((cellerror != p->cellerror) || (v != p->v)) {
             p->cellerror = cellerror;
             p->v = v;

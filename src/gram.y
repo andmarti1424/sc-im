@@ -443,6 +443,7 @@ command:
                                   struct roman * roman = session->cur_doc;
                                   struct sheet * sh = roman->cur_sh;
                                   let(roman, sh, $2.left.vp, $4);
+                                  if (from_script) eval_entered_cell(sh, $2.left.vp->row, $2.left.vp->col);
                                   }
 
     |    S_LET var_or_range '='
@@ -484,23 +485,27 @@ command:
                                   }
                                   end_undo_action();
 #endif
+                                  if (from_script) eval_entered_cell(sh, $2.left.vp->row, $2.left.vp->col);
                                   }
 
     |    S_LABEL var_or_range '=' e       {
                                             struct roman * roman = session->cur_doc;
                                             struct sheet * sh = roman->cur_sh;
                                             slet(roman, sh, $2.left.vp, $4, 0);
+                                            if (from_script) eval_entered_cell(sh, $2.left.vp->row, $2.left.vp->col);
                                           }
 
     |    S_LEFTSTRING var_or_range '=' e  {
                                             struct roman * roman = session->cur_doc;
                                             struct sheet * sh = roman->cur_sh;
                                             slet(roman, sh, $2.left.vp, $4, -1);
+                                            if (from_script) eval_entered_cell(sh, $2.left.vp->row, $2.left.vp->col);
                                           }
     |    S_RIGHTSTRING var_or_range '=' e {
                                             struct roman * roman = session->cur_doc;
                                             struct sheet * sh = roman->cur_sh;
                                             slet(roman, sh, $2.left.vp, $4, 1);
+                                            if (from_script) eval_entered_cell(sh, $2.left.vp->row, $2.left.vp->col);
                                           }
     |    S_LEFTJUSTIFY var_or_range  {
                                             struct roman * roman = session->cur_doc;

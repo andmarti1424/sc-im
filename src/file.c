@@ -1556,7 +1556,8 @@ void do_export(int r0, int c0, int rn, int cn) {
  */
 const char * cell_error_name(struct ent * p) {
     if (p->cellerror == CELLOK) return NULL;
-    return p->cellerror == CELLERROR ? "ERROR" : p->cellerror == CELLREF ? "REF" : "INVALID";
+    // CELLINVALID is used in the cells that refer to other one that has an error. they show the same error
+    return p->cellerror == CELLREF ? "REF" : "ERROR";
 }
 
 

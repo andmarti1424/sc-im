@@ -342,16 +342,14 @@ int save_plain(FILE * fout, int r0, int c0, int rn, int cn) {
                         pad_and_align(text, num, out_widths[col-c0], align, 0, out, roman->cur_sh->row_format[row]);
                         fwprintf(fout, L"%ls", out);
                     }
-                } else if (emptyfield){
-                   fwprintf(fout, L"\t");
-                } else {
-                    fwprintf(fout, L"%s%s%s\t", text, text[0] && num[0] ? " " : "", num);
+                } else if (! emptyfield) {
+                    fwprintf(fout, L"%s%s%s", text, text[0] && num[0] ? " " : "", num);
                 }
             } else if (! conf_clipboard_delimited_tab) {
                 fwprintf(fout, L"%*s", out_widths[col-c0], " ");
-            } else {
-                fwprintf(fout, L"\t");
             }
+            // the tabs are between the cells: one at the end would be other column when pasting
+            if (conf_clipboard_delimited_tab && col < cn) fwprintf(fout, L"\t");
         }
         if (row != rn) fwprintf(fout, L"\n");
     }

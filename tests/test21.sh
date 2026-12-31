@@ -83,9 +83,9 @@ test_ccopy B0 "" "hello     |"
 test_ccopy B1 "" "       a b|"
 test_ccopy D0 "" "     1.500|"
 test_ccopy H9 "" "          |"
-test_ccopy A0 "--copy_to_clipboard_delimited_tab" "3.00\t|"
-test_ccopy B0 "--copy_to_clipboard_delimited_tab" "hello\t|"
-test_ccopy H9 "--copy_to_clipboard_delimited_tab" "\t|"
+test_ccopy A0 "--copy_to_clipboard_delimited_tab" "3.00|"
+test_ccopy B0 "--copy_to_clipboard_delimited_tab" "hello|"
+test_ccopy H9 "--copy_to_clipboard_delimited_tab" "|"
 
 ### a range selected with the keyboard
 A0="let A0 = 3\nleftstring B0 = \"hello\"\nleftstring C0 = \"12\"\nlet D0 = 1.5\nfmt D0 \"0.000\""
@@ -101,7 +101,7 @@ assert "cat ${NAME}_clip" "      3.00"
 ### the other commands that add a range had the same problem. If sc-im crashes there is nothing saved
 test_keys $'gg0vjj:fill 10 5\n' "" "let A0 = 10\nleftstring B0 = \"hello\"\nleftstring C0 = \"12\"\nlet D0 = 1.5\nfmt D0 \"0.000\"\nlet A1 = 15\nrightstring B1 = \"a b\"\nlet A2 = 20"
 test_keys $'gg0vjj:sort "+#A"\n' "" "let A0 = 1\nleftstring B0 = \"hello\"\nleftstring C0 = \"12\"\nlet D0 = 1.5\nfmt D0 \"0.000\"\nlet A1 = 2\nrightstring B1 = \"a b\"\nlet A2 = 3"
-test_keys $'gg0ll:strtonum\n' "" "let A0 = 3\nleftstring B0 = \"hello\"\nleftstring C0 = \"\"\nlet C0 = 12\nlet D0 = 1.5\nfmt D0 \"0.000\"\nlet A1 = 1\nrightstring B1 = \"a b\"\nlet A2 = 2"
+test_keys $'gg0ll:strtonum\n' "" "let A0 = 3\nleftstring B0 = \"hello\"\nlet C0 = 12\nlet D0 = 1.5\nfmt D0 \"0.000\"\nlet A1 = 1\nrightstring B1 = \"a b\"\nlet A2 = 2"
 test_keys $'gg0vj:format "0.0"\n' "" "let A0 = 3\nfmt A0 \"0.0\"\nleftstring B0 = \"hello\"\nleftstring C0 = \"12\"\nlet D0 = 1.5\nfmt D0 \"0.000\"\nlet A1 = 1\nfmt A1 \"0.0\"\nrightstring B1 = \"a b\"\nlet A2 = 2"
 test_keys $'gg0vl:formatcol 12 3 0\n' "" "format A 12 3 0\nformat B 12 3 0\n$SHEET"
 # it is applied to the whole column

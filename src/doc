@@ -145,7 +145,8 @@ Commands for handling cell content:
                  If yc was used to yank a column, create a new column to the
                  left and paste content there.
      Pf          Works like 'p' except that only the cell formatting is
-                 merged, leaving cell values intact.
+                 copied, leaving cell values intact. It replaces the formatting
+                 of the destination, even if the yanked cell has not any.
      Pv          Works like 'p' except that only cell values are copied,
                  leaving cell formatting intact.
      Pc          Works like 'p' except that all cell references are adjusted
@@ -157,7 +158,7 @@ Commands for handling cell content:
                  If yc was used to yank a column, create a new column to the
                  right and paste content there.
      Tf          Works like 't' except that only cell formatting information
-                 is merged in, leaving cell values intact.
+                 is copied, leaving cell values intact.
      Tv          Works like 't' except that only cell values are copied,
                  leaving cell formatting intact.
      Tc          Works like 't' except that all cell references are adjusted

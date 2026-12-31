@@ -367,7 +367,7 @@ int main (int argc, char ** argv) {
         // if we are not in ncurses
         } else if (fgetws(nocurses_buffer, BUFFERSIZE, f) != NULL) {
             sc_debug("Interp will receive: %ls", nocurses_buffer);
-            send_to_interp(nocurses_buffer);
+            send_script_command(nocurses_buffer);
         }
 
         /*
@@ -423,7 +423,7 @@ void read_stdin() {
     if (! isatty(STDIN_FILENO) && ! get_conf_int("version") && ! get_conf_int("help")) {
         while (fgetws(stdin_buffer, BUFFERSIZE, stdin) != NULL) {
             sc_debug("Interp will receive: %ls", stdin_buffer);
-            send_to_interp(stdin_buffer);
+            send_script_command(stdin_buffer);
         }
     }
     fclose(stdin);

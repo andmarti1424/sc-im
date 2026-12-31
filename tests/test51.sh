@@ -110,7 +110,7 @@ assert "output ${NAME}.sc \"\$(printf 'LET C0=%s\nRECALC\nEXECUTE \"w! %s_out.sc
 rm -f ${NAME}_out.sc
 check_vallog
 # the text formulas show LUA until they are evaluated
-test_lua ${NAME}.sc "LEFTSTRING C0=$T\nGETSTRING C0\nRECALC\nGETSTRING C0"      'LUA\nr100.0' 2
+test_lua ${NAME}.sc "LEFTSTRING C0=$T\nGETSTRING C0\nRECALC\nGETSTRING C0"      'r100.0\nr100.0' 2
 # other cells
 test_lua ${NAME}.sc "LET C0=$N\nLET D0=C0+1\nLET D5=2\nRECALC\nGETNUM D0"         '8' 2
 # the formula is entered again
