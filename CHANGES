@@ -24,6 +24,9 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/31/2026:
+            external_functions is not saved in the sheets, as it has to be set in scimrc
+            Added test70.
+
             SECURITY: a sheet can not run programs or write files when it is opened. EXECUTE, EXPORT, CCOPY, CPASTE, PLOT, FCOPY, QUIT and mappings are ignored in a .sc file
             SECURITY: external_functions, exec_lua and the default_*_cmd options can not be set in a sheet. Set them in scimrc
             SECURITY: Lua scripts, C modules and plot templates are not taken from the current directory

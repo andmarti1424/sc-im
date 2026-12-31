@@ -1210,8 +1210,7 @@ void print_options(FILE *f) {
             ! optimize &&
             ! rndtoeven &&
             calc_order == BYROWS &&
-            prescale == 1.0 &&
-            ! get_conf_int("external_functions")
+            prescale == 1.0
        )
         return; // No reason to do this
 
@@ -1220,7 +1219,7 @@ void print_options(FILE *f) {
     if (rndtoeven)             (void) fprintf(f, " rndtoeven");
     if (calc_order != BYROWS ) (void) fprintf(f, " bycols");
     if (prescale != 1.0)       (void) fprintf(f, " prescale");
-    if ( get_conf_int("external_functions") ) (void) fprintf(f, " external_functions");
+    // external_functions is not saved: a sheet can not enable it. see set_protected()
     (void) fprintf(f, "\n");
 }
 
@@ -2347,9 +2346,15 @@ int backup_exists(char * file) {
  */
 void openfile_nested(char * file) {
     char * cmd = get_conf_value("default_open_file_under_cursor_cmd");
+    char * home = getenv("HOME");
     if (cmd == NULL || ! strlen(cmd)) return;
 
-    // the text of the cell is just one argument. the shell must not run anything of it
+    // the text of the cell is just one argument. the shell must not run anything of it. it does not expand ~ either
+    char * path = scxmalloc(strlen(file) + (home ? strlen(home) : 0) + 1);
+    if (home != NULL && ! strncmp(file, "~/", 2)) sprintf(path, "%s%s", home, file + 1);
+    else strcpy(path, file);
+    file = path;
+
     char * syscmd = scxmalloc(strlen(cmd) + 4 * strlen(file) + 4);
     char * s = syscmd + sprintf(syscmd, "%s '", cmd);
     for (; *file != '\0'; file++) {
@@ -2362,6 +2367,7 @@ void openfile_nested(char * file) {
     strcpy(s, "'");
     system(syscmd);
     scxfree(syscmd);
+    scxfree(path);
 }
 
 

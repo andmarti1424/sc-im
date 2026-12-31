@@ -293,6 +293,8 @@ int change_config_parameter(wchar_t * inputline) {
  */
 void set_protected(const char * name, const char * value) {
     if (sheet_line) {
+        // old versions saved it in the sheets. there is nothing to warn about if the user already enabled it
+        if (! strcmp(name, "external_functions") && ! strcmp(value, "1") && get_conf_int(name)) return;
         ignore_in_sheet(name, 0);
         return;
     }
