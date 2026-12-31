@@ -19,6 +19,7 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/31/2026:
+            Fix background of the help in terminals with 8 colors. Issue #942.
             Fix blinking screen, and background with inverted colors, with ncurses 6.0 and older ones. Issue #767.
             Fix colors defined with define_color in terminals with just 256 pairs of colors: up to 6 can be defined.
 
