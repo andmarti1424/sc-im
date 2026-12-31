@@ -111,6 +111,7 @@ void   three_arg     (char * s, struct enode * e);
 void   two_arg       (char * s, struct enode * e);
 void   two_arg_index (char * s, struct enode * e);
 
+static int circular_error;  /* set by eval() if the error is a circular reference */
 int exprerr;              /* Set by eval() and seval() if expression errors. 2 if a text was expected */
 double prescale = 1.0;    /* Prescale for constants in let() */
 int gmyrow = -1, gmycol = -1;       /* globals used to implement @myrow, @mycol cmds */
@@ -157,6 +158,7 @@ static struct ent * cell_by_name(struct sheet * sh, struct ent * ent, struct eno
     if (ent == NULL || ep == NULL) return ep;
     if (cell_sh == sh && ep->row == ent->row && ep->col == ent->col) {
         sc_error("Circular reference in %s (cell %s%d)", e->op == NVAL ? "eval" : "seval", coltoa(ep->col), ep->row);
+        circular_error = 1;
         cellerror = CELLERROR;
         return NULL;
     }
@@ -271,6 +273,7 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
             struct ent * vp = *ATBL(sh, sh->tbl, r, c);
             if (ent && vp && ent->row == vp->row && ent->col == vp->col) {
                     sc_error("Circular reference in eval (cell %s%d)", coltoa(vp->col), vp->row);
+                    circular_error = 1;
                     cellerror = CELLERROR;
                     return (double) 0;
             }
@@ -287,6 +290,7 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
             //if (vp && ent && vp->row == ent->row && vp->col == ent->col && !(vp->flags & is_deleted) ) {
             if (vp && ent && vp == ent && !(vp->flags & is_deleted) ) {
                 sc_error("Circular reference in eval (cell %s%d)", coltoa(vp->col), vp->row);
+                circular_error = 1;
                 //ERR propagates. comment to make it not to.
                 cellerror = CELLERROR;
 
@@ -340,6 +344,7 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
                         markAllVerticesNotVisited(0);
                         if (GraphIsReachable(v_ent, v_vp, 1)) {
                             sc_error("Circular reference in eval (cell %s%d)", coltoa(vp->col), vp->row);
+                            circular_error = 1;
                             // the formula is kept. moving cells can cause this, and that can be undone
                             cellerror = CELLERROR;
                             return (double) 0;
@@ -424,6 +429,7 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
             for (col=minc; col <= maxc; col++) {
                 if (range_sh == sh && ent->row == row && ent->col == col) {
                     sc_error("Circular reference in eval (cell %s%d)", coltoa(col), row);
+                    circular_error = 1;
                     cellerror = CELLERROR;
                     return (double) 0;
                 }
@@ -1595,6 +1601,28 @@ void unlock_cells(struct sheet * sh, struct ent * v1, struct ent * v2) {
 
 
 /**
+ * \brief Check if a cell depends on itself, through other cells. If so, an error is shown
+ * \details eval() does not check it when the other cell has an error
+ * \param[in] sh
+ * \param[in] v
+ * \return 1 if so. 0 otherwise
+ */
+static int depends_on_itself(struct sheet * sh, struct ent * v) {
+    vertexT * vertex = getVertex(graph, sh, v, 0);
+    if (vertex == NULL) return 0;
+    edgeT * e;
+    markAllVerticesNotVisited(0);
+    for (e = vertex->back_edges; e != NULL; e = e->next) {
+        if (GraphIsReachable(e->connectsTo, vertex, 1)) {
+            sc_error("Circular reference in eval (cell %s%d)", coltoa(v->col), v->row);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+
+/**
  * \brief Set the numeric part of a cell
  * \param[in] v
  * \param[in] e
@@ -1616,6 +1644,7 @@ void let(struct roman * roman, struct sheet * sh, struct ent * v, struct enode *
     double val;
     unsigned isconstant = constant(e);
     exprerr = 0; // it could be set by the formula of other cell
+    circular_error = 0;
 
     // forget what the previous formula depends on. a constant does not replace a string formula
     if (v->expr && ! (isconstant && v->flags & is_strexpr)) GraphRemoveEdges(sh, v);
@@ -1673,17 +1702,18 @@ void let(struct roman * roman, struct sheet * sh, struct ent * v, struct enode *
         if (roman->loading || cellerror != CELLERROR) eval(sh, v, e, 1);
         if (! roman->loading) hold_external--;
     }
-    if (v->cellerror == CELLOK) v->flags |= ( is_changed | is_valid );
-    roman->modflg++;
-    if (( v->trigger  ) && ((v->trigger->flag & TRG_WRITE) == TRG_WRITE))
-        do_trigger(v,TRG_WRITE);
-
-
-    if (! roman->loading && cellerror == CELLERROR) { /* issue #201 */
+    // a formula with an error is kept, as it can get a value when the cells that it needs change.
+    // but not if it is a circular reference: #201
+    if (! roman->loading && cellerror != CELLOK && (circular_error || depends_on_itself(sh, v))) {
         if (v->expr) efree(v->expr);
         v->expr = NULL;
         GraphRemoveEdges(sh, v);
     }
+    if (v->cellerror == CELLOK || v->expr) v->flags |= ( is_changed | is_valid );
+    roman->modflg++;
+    if (( v->trigger  ) && ((v->trigger->flag & TRG_WRITE) == TRG_WRITE))
+        do_trigger(v,TRG_WRITE);
+
     #ifdef UNDO
     if (! roman->loading) {
         // here we also save in undostruct, all the ents that depends on the deleted ones (after change)

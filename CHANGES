@@ -24,6 +24,10 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/31/2026:
+            Formulas that have an error when they are entered, like =A0/B9 if B9 is empty, are kept in the cell. They were lost
+            Circular references are also found if one of the cells has other error
+            Added test67.
+
             With autocalc, LET, LABEL, LEFTSTRING and RIGHTSTRING update the values in scripts, with no need of RECALC
             Cells that refer to one with an error show ERROR too, instead of INVALID
             strtonum does not leave an empty text in the cell, does not change texts that are not a number, and has just one undo
