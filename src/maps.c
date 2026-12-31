@@ -53,6 +53,7 @@
 #include "sc.h"
 #include "block.h"
 #include "utils/string.h"
+#include "cmds/cmds.h"
 
 static map * maps;
 static int mapdepth = 0;
@@ -60,23 +61,73 @@ int len_maps = 0;
 
 
 /**
+ * \brief Find where the commands of a buffer begin
+ * \details Mappings are used just there: in "go", "o" is not a command, even if it is mapped.
+ * \param[in] b
+ * \param[out] starts 1 for each position where a command can begin. 0 for the others
+ * \return none
+ */
+static void find_command_starts(struct block * b, char * starts) {
+    int i, len = get_bufsize(b), begin = 1;
+    struct block * cmd = create_buf();
+
+    memset(starts, 0, len);
+    for (i = 0; i < len; i++) {
+        starts[i] = begin;
+        begin = 0;
+        addto_buf(cmd, get_bufval(b, i));
+        if (curmode == NORMAL_MODE) {
+            // what follows is the text of a command or of a cell
+            if (get_bufsize(cmd) == 1 && wcschr(L":=<>\\eE", cmd->value) != NULL) break;
+            // what follows is the name of a cell, that has no end
+            if (get_bufsize(cmd) == 2 && cmd->value == L'g' && cmd->pnext->value == L'o') break;
+        }
+        if (get_bufsize(cmd) > 3) break; // no command is longer: it will never be one
+        if (is_single_command(cmd, COMPLETECMDTIMEOUT)) {
+            flush_buf(cmd);
+            begin = 1;
+        }
+    }
+    erase_buf(cmd);
+}
+
+
+/**
+ * \brief Compare the keys of a mapping with a part of a buffer
+ * \param[in] m
+ * \param[in] b
+ * \param[in] pos position of the buffer
+ * \return 1 if all the keys of the mapping are there; -1 if the buffer ends before them; 0 if they are different
+ */
+static int match_map(map * m, struct block * b, int pos) {
+    int i, len = get_bufsize(b), len_in = get_bufsize(m->in);
+    if (m->mode != curmode || ! len_in) return 0;
+    for (i = 0; i < len_in && pos + i < len; i++)
+        if (get_bufval(b, pos + i) != get_bufval(m->in, i)) return 0;
+    return i == len_in ? 1 : -1;
+}
+
+
+/**
  * \brief could_be_mapping
  * a buffer may contain a valid command (for instance, just a letter in insert mode)
- * but that buffer beginning may also be a possible mapping
+ * but the end of that buffer may also be the beginning of a mapping
  *
  * \param[in] struct block * (b)
  * \return 0 if false. 1 otherwise
  */
 
 int could_be_mapping(struct block * b) {
-    // Traverse session mappings
-    map * m = maps;
+    int i, len = get_bufsize(b);
+    if (maps == NULL || ! len) return 0;
 
-    while (m != NULL) {
-        // Check if 'b' buffer might be in mapping
-        if (block_in_block(m->in, b) == 0 && m->mode == curmode)
-            return 1;
-        m = m->psig;
+    char starts[len];
+    find_command_starts(b, starts);
+    for (i = 0; i < len; i++) {
+        map * m;
+        if (starts[i])
+            for (m = maps; m != NULL; m = m->psig)
+                if (match_map(m, b, i)) return 1;
     }
     return 0;
 }
@@ -84,6 +135,8 @@ int could_be_mapping(struct block * b) {
 
 /**
  * \brief replace_maps() inside a struct block * list.
+ * \details If there are many mappings for the keys of the buffer, the one that begins first is used, and then
+ * the longest one. So the order in which they were defined does not matter.
  * \param[in] b
  * \return r
  * return 0 when no mapping replaced
@@ -92,7 +145,8 @@ int could_be_mapping(struct block * b) {
  * return 2 when recursive mapping was applied
  */
 int replace_maps (struct block * b) {
-    int r = 0;
+    int i, len = get_bufsize(b);
+    map * m, * found = NULL;
 
     if (++mapdepth == 1000) {
         sc_error("recursive mapping");
@@ -100,27 +154,33 @@ int replace_maps (struct block * b) {
         mapdepth = 0;
         return 0;
     }
-
-    // Traverse session mappings
-    map * m = maps;
-    while (m != NULL) {
-        // Check if a mapping already exists in 'b' buffer
-        int pos = block_in_block(b, m->in);
-
-        if (pos != -1 && m->mode == curmode) {
-            // Replace m->in with m->out in 'b' list
-            if (replace_block_in_block(b, m->in, m->out) == -1) {
-                sc_error("error replacing maps");
-                return -1;
-            }
-            r = 1;
-            break;
-        }
-        m = m->psig;
+    char starts[len + 1];
+    if (maps != NULL && len) find_command_starts(b, starts);
+    for (i = 0; maps != NULL && i < len; i++) {
+        if (! starts[i]) continue;
+        for (m = maps; m != NULL; m = m->psig)
+            if (match_map(m, b, i) == 1 && (found == NULL || get_bufsize(m->in) > get_bufsize(found->in))) found = m;
+        if (found != NULL) break;
     }
+    if (found == NULL || ! found->recursive) mapdepth = 0; // it ends here
+    if (found == NULL) return 0;
 
-    if (r && m->recursive) { replace_maps(b); return 2; } // recursive mapping here!
-    return r;
+    // replace its keys
+    int k, len_in = get_bufsize(found->in), len_out = get_bufsize(found->out);
+    struct block * old = create_buf();
+    for (k = 0; k < len; k++) addto_buf(old, get_bufval(b, k));
+    flush_buf(b);
+    for (k = 0; k < i; k++) addto_buf(b, get_bufval(old, k));
+    for (k = 0; k < len_out; k++) {
+        int value = get_bufval(found->out, k);
+        if (value == '\\' && k + 1 < len_out && get_bufval(found->out, k + 1) == '"') continue; // \" is a quote
+        addto_buf(b, value);
+    }
+    for (k = i + len_in; k < len; k++) addto_buf(b, get_bufval(old, k));
+    erase_buf(old);
+
+    if (found->recursive) { replace_maps(b); return 2; } // recursive mapping here!
+    return 1;
 }
 
 /**

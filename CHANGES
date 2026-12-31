@@ -19,6 +19,12 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/31/2026:
+            Mappings are used only where a command can begin: "go" still works if "o" is mapped. Issue #731.
+            If you relied on it, map the whole command: nnoremap "fo" "fl".
+            The order in which mappings are defined does not matter. Issue #800.
+            A key can be disabled, mapping it to an empty text: nnoremap "l" "".
+            Fix a key that was lost every 1000 ones, with the error "recursive mapping".
+
             Fix build in Ubuntu 26.04, with xlsx export.
 
             aa and :autofit take into account the lines of a text (\n), for the width and for the height of the row. Issue #848.

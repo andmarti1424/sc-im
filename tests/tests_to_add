@@ -73,3 +73,4 @@ test72: export to xlsx without interaction, and options with long values. (needs
 test73: formulas that use other sheets, in xlsx files. (needs python3)
 test74: colors of a sheet when it is saved. (needs python3)
 test75: texts with several lines: size of columns and rows, and xlsx files. (needs python3)
+test76: mappings, and keys of the commands. (needs python3)

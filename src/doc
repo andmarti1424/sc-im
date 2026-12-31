@@ -1343,6 +1343,22 @@ Commands for handling cell content:
         nmap "j" ":h<cr>"
     With this, 'a' maps to 'j', and only 'j' maps to ':h<cr>'.
 
+    A mapping is used only where a command can begin, and not in its other keys.
+    So 'go' still works if 'o' is mapped, and so do 'fh' or 'mh' if 'h' is
+    mapped. To change them, map the whole command: nnoremap "fo" "fl"
+    If the keys match more than one mapping, the one that begins first is used,
+    and then the longest one. Their order in scimrc does not matter.
+    A mapping can not be the beginning of other one: with 'a' and 'am', 'a' is
+    executed without waiting for the 'm'.
+
+    The non-recursive versions execute the result at once. If it is a command
+    that needs more keys, use the recursive ones: nmap "gt" "go"
+
+    :nunmap and the other ones remove a mapping. They do not disable the
+    commands of sc-im. To disable one of them, map it to an empty text:
+        nnoremap "l" ""
+    With this, 'l' does nothing in Normal mode. :nunmap "l" enables it again.
+
 ==============================================================================
 &COMMAND MULTIPLIER&
 
