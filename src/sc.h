@@ -119,6 +119,8 @@ struct roman {
                           * TODO replace it and use it with flags. use a macro
                           * to check in every roman struct of session
                           */
+    char ** colors;      /* lines of the file with colors. They are saved again. See keep_color_line() */
+    int n_colors;
 };
 
 /* flag values for roman struct */

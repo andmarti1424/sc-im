@@ -71,3 +71,4 @@ test70: external_functions in the sheets that are saved, and gf with files of th
 test71: cells that depend on other ones, after many commands. (needs python3)
 test72: export to xlsx without interaction, and options with long values. (needs python3)
 test73: formulas that use other sheets, in xlsx files. (needs python3)
+test74: colors of a sheet when it is saved. (needs python3)

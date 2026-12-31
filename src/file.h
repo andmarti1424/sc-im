@@ -73,6 +73,7 @@ void * do_autobackup(void *arg);
 void handle_backup();
 void remove_backup(char * file);
 int backup_exists(char * file);
+void keep_color_line();
 extern int sheet_line; // line of the sheet that is being read. 0 if the command comes from the user, scimrc or a pipe
 void ignore_in_sheet(const char * name, int is_command);
 void openfile_nested(char * file);

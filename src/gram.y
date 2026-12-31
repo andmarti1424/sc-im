@@ -980,6 +980,7 @@ command:
                                    scxfree($2);
                                    }
     |    S_COLOR STRING            {
+                                   keep_color_line();
 #ifdef USECOLORS
                                    chg_color($2);
 #endif
@@ -1084,10 +1085,12 @@ command:
                                    }
 
     |    S_REDEFINE_COLOR STRING NUMBER NUMBER NUMBER {
+                                         keep_color_line();
                                          redefine_color($2, $3, $4, $5);
                                          scxfree($2); }
 
     |    S_DEFINE_COLOR STRING NUMBER NUMBER NUMBER {
+                                         keep_color_line();
                                          define_color($2, $3, $4, $5);
                                          scxfree($2); }
 

@@ -19,6 +19,8 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/31/2026:
+            Keep the colors that a sheet has (color, define_color and redefine_color) when it is saved. Issue #835.
+
             Fix formulas that use other sheets when exporting to xlsx and reading xlsx files, with xlsx_readformulas.
             Fix crash when exporting to xlsx a sheet that uses the last row, or with a name that Excel does not allow.
             Fix xlsx files with non ascii sheet names, that were not read properly if the locale was not UTF-8.

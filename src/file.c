@@ -545,6 +545,10 @@ void write_fd(FILE * f, struct roman * doc) {
         if (colformat[c])
             (void) fprintf (f, "format %d = \"%s\"\n", c, colformat[c]);
 
+    // colors that the sheet had. before the cells, as they can use the ones that are defined here
+    for (c = 0; c < doc->n_colors; c++)
+        fprintf(f, "%s\n", doc->colors[c]);
+
     //create sheets
     struct sheet * sh = doc->first_sh;
     while (sh != NULL) {
@@ -2368,6 +2372,20 @@ void openfile_nested(char * file) {
     system(syscmd);
     scxfree(syscmd);
     scxfree(path);
+}
+
+
+/**
+ * \brief Keep a line with a color of the sheet that is being read, to write it when it is saved
+ * \details Colors are the same for the whole program, and they are not used without the interface.
+ * So the line is kept as it was written. The ones of scimrc, or of the user, are not kept.
+ * \return none
+ */
+void keep_color_line() {
+    struct roman * roman = session->cur_doc;
+    if (! sheet_line) return;
+    roman->colors = realloc(roman->colors, (roman->n_colors + 1) * sizeof(char *));
+    roman->colors[roman->n_colors++] = strndup(line, strcspn(line, "\r\n"));
 }
 
 

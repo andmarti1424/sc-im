@@ -944,7 +944,10 @@ Commands for handling cell content:
 
                 Colors can be set at runtime or specified in:
                      a. the scimrc file stored in $HOME/.config/sc-im/
-                     b. the current .sc file.
+                     b. the current .sc file. They are read after the ones of
+                        scimrc, and kept when the file is saved. It can also
+                        have define_color and redefine_color. The colors that
+                        are changed at runtime are not saved.
 
                 color "type=HEADINGS fg=WHITE bg=CYAN"
 
