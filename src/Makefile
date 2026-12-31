@@ -127,7 +127,8 @@ ifneq (, $(shell which pkg-config))
 
   # NOTE: libxlsxwriter is required for xlsx file export support
   ifneq ($(shell pkg-config --exists xlsxwriter || echo 'no'),no)
-    CFLAGS += -DXLSX_EXPORT $(shell pkg-config --cflags xlsxwriter)
+    # without the directory of minizip, that can be there: it has other zip.h, and the one of libzip would not be found
+    CFLAGS += -DXLSX_EXPORT $(filter-out %/minizip,$(shell pkg-config --cflags xlsxwriter))
     LDLIBS += $(shell pkg-config --libs xlsxwriter)
 	LDFLAGS += -Wl,-rpath,$(shell pkg-config --variable=libdir xlsxwriter)
   endif

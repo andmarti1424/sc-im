@@ -19,6 +19,8 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/31/2026:
+            Fix build in Ubuntu 26.04, with xlsx export.
+
             aa and :autofit take into account the lines of a text (\n), for the width and for the height of the row. Issue #848.
             Increase the height of the row when a text with \n is entered.
             Line breaks of xlsx files are read as \n, and exported as line breaks.
