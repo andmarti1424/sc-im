@@ -24,6 +24,9 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/31/2026:
+            Show the reason when a command run with :! can not be executed. It also removed the backup and wrote the history
+            Added test62.
+
             A range is not selected anymore after setting a mark in VISUAL mode (issue 798)
             Ctrl-y does not suspend sc-im in macOS and BSD (issue 768)
             Added test60 and test61.

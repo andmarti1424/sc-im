@@ -59,3 +59,4 @@ test58: import of xlsx files written by other programs: dates, errors, texts, an
 test59: import of xlsx files: the file of each sheet is taken from the relations of the workbook, and styles.xml is optional. (needs python3)
 test60: a mark set in VISUAL mode ends the selection. (needs python3)
 test61: modes of the terminal while sc-im uses it, when it is paused, and when it ends: Ctrl-y must not suspend it. (needs python3)
+test62: external commands run with :! when they can not be executed. (needs python3)

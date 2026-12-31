@@ -101,9 +101,12 @@ int exec_cmd (char * line) {
 
         execvp(argv[0], argv);
 
+        // the command could not be executed. this process is a copy of sc-im: it just has to end. if it uses exit_app(),
+        // it removes the backup and writes the history of the session that is still open. stdout is shown by the parent
+        if (argv[0][0] == '\0') dprintf(STDOUT_FILENO, "No command to execute\n");
+        else dprintf(STDOUT_FILENO, "%s: %s\n", argv[0], strerror(errno));
         free(argv);
-        sc_error("Error executing command. ");
-        exit_app(-1);
+        _exit(127);
 
     } else {                 // we are in parent process
         close(my_pipe[1]);   // parent doesn't write
