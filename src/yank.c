@@ -323,7 +323,7 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
         diffr = sh->currow - yl->vp->row;
         diffc = sh->curcol - yl->vp->col;
 
-    } else if (type_of_yank == YANK_ROW && sh == yl->sheet) {             // paste row
+    } else if (type_of_yank == YANK_ROW) {             // paste row
         int c = yank_arg;
         inserted = 1;
         while (c--) above ? insert_row(sh, 0) : insert_row(sh, 1);
