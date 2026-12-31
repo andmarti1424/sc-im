@@ -613,12 +613,10 @@ int handle_argv_exports() {
     char * xlsx = get_conf_value("export_xlsx");
     if (xlsx != NULL && session->cur_doc != NULL) {
 #ifdef XLSX_EXPORT
-        FILE * file;
         if (xlsx[0] == '\0' || ! strcmp(xlsx, "1")) {   // "1" is the value of an argument without it
             sc_error("The name of the file is needed: --export_xlsx=FILE");
             res = -1;
-        // if it can not be written, libxlsxwriter shows its own message. so it is checked before
-        } else if ((file = fopen(xlsx, "ab")) == NULL || fclose(file) != 0 || export_xlsx(xlsx) != 0) {
+        } else if (export_xlsx(xlsx) != 0) {
             sc_error("Could not write file \"%s\"", xlsx);
             res = -1;
         }

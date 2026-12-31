@@ -2575,6 +2575,54 @@ void line_add_quoted(const char * s) {
 }
 
 
+/* if it is not NULL, references are written as in Excel, for a cell of this sheet. See decodev() */
+static struct sheet * excel_refs = NULL;
+
+
+/**
+ * \brief Get the formula of a cell in line, with its references as in Excel
+ * \details The first row is 1, and the names of other sheets are written as 'My sheet'!A1
+ * \param[in] sh
+ * \param[in] row
+ * \param[in] col
+ * \return none
+ */
+void editexp_excel(struct sheet * sh, int row, int col) {
+    excel_refs = sh;
+    linelim = 0;
+    editexp(sh, row, col);
+    linelim = -1;
+    excel_refs = NULL;
+}
+
+
+/**
+ * \brief Add the name of a sheet to line, as in the formulas of Excel
+ * \details It goes between single quotes if it has something that is not a letter,
+ * or if it could be other thing: R and C are rows and columns, and TRUE and FALSE values.
+ * \param[in] name
+ * \return none
+ */
+static void line_add_excel_sheet(const char * name) {
+    static const char * reserved[] = { "R", "C", "RC", "TRUE", "FALSE" };
+    const char * s;
+    int quotes = name[0] == '\0';
+    size_t i;
+    for (s = name; *s != '\0'; s++)
+        if (! ((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z'))) quotes = 1;
+    for (i = 0; i < sizeof(reserved) / sizeof(reserved[0]); i++)
+        if (! strcasecmp(name, reserved[i])) quotes = 1;
+
+    if (quotes) line_add_char('\'');
+    for (s = name; *s != '\0'; s++) {
+        if (*s == '\'') line_add_char('\'');
+        line_add_char(*s);
+    }
+    if (quotes) line_add_char('\'');
+    line_add_char('!');
+}
+
+
 /**
  * \brief decodev()
  * \param[in] v
@@ -2582,7 +2630,9 @@ void line_add_quoted(const char * s) {
  */
 void decodev(struct ent_ptr v) {
     struct range * r;
-    if (v.sheet != NULL) {
+    if (excel_refs != NULL) {
+        if (v.sheet != NULL && v.sheet != excel_refs) line_add_excel_sheet(v.sheet->name);
+    } else if (v.sheet != NULL) {
         line_add_str("{\"");
         line_add_str(v.sheet->name);
         line_add_str("\"}!");
@@ -2590,7 +2640,8 @@ void decodev(struct ent_ptr v) {
     //if ( ! v.vp || v.vp->flags & is_deleted)
     //    (void) sprintf(line + linelim, "@ERR");
     //else
-    if ( !find_range( (char *) 0, 0, v.vp, v.vp, &r) && !r->r_is_range) {
+    // the names of cells and ranges are not known by Excel
+    if ( excel_refs == NULL && !find_range( (char *) 0, 0, v.vp, v.vp, &r) && !r->r_is_range) {
         line_add_str(r->r_name);
     } else if (v.vf == GET_ENT) {
         line_add_str("@getent(");
@@ -2600,7 +2651,7 @@ void decodev(struct ent_ptr v) {
         line_add_char(')');
     } else {
         char ref[32];
-        (void) snprintf(ref, sizeof(ref), "%s%s%s%d", v.vf & FIX_COL ? "$" : "", coltoa(v.vp->col), v.vf & FIX_ROW ? "$" : "", v.vp->row);
+        (void) snprintf(ref, sizeof(ref), "%s%s%s%d", v.vf & FIX_COL ? "$" : "", coltoa(v.vp->col), v.vf & FIX_ROW ? "$" : "", v.vp->row + (excel_refs != NULL));
         line_add_str(ref);
     }
     return;
@@ -2956,12 +3007,14 @@ void range_arg(char *s, struct enode *e) {
     struct range *r;
 
     line_add_str(s);
-    if ( ! find_range((char *)0, 0, e->e.r.left.vp, e->e.r.right.vp, &r) && r->r_is_range) {
+    if (excel_refs == NULL && ! find_range((char *)0, 0, e->e.r.left.vp, e->e.r.right.vp, &r) && r->r_is_range) {
         line_add_str(r->r_name);
     } else {
+        struct ent_ptr right = e->e.r.right;
+        if (excel_refs != NULL) right.sheet = NULL; // it is just in the first one: ONE!A1:A3
         decodev(e->e.r.left);
         line_add_char(':');
-        decodev(e->e.r.right);
+        decodev(right);
     }
     line_add_char(')');
 }

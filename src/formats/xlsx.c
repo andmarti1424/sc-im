@@ -77,6 +77,8 @@ extern struct session * session;
 #include <libxml/tree.h>
 #include "xlsx.h"
 
+extern int yyparse(void);
+
 /**
  * \brief Get the first child of a node, or its next one, with a name
  * \param[in] node node where the search starts. It is included
@@ -258,8 +260,123 @@ static int get_xlsx_date_format(xmlDocPtr doc_styles, int style, char * out, siz
 }
 
 
+// formulas are imported when all the sheets were read, as they can use cells of any of them
+struct xlsx_formula {
+    struct sheet * sh;
+    int row, col;
+    char * formula;
+};
+static struct xlsx_formula * formulas = NULL;
+static int n_formulas = 0, size_formulas = 0;
+
+
 /**
- * \brief Import the formula of a cell
+ * \brief Keep the formula of a cell, to import it later
+ * \param[in] r
+ * \param[in] c
+ * \param[in] formula
+ * \return none
+ */
+static void add_xlsx_formula(int r, int c, const char * formula) {
+    if (n_formulas == size_formulas) {
+        size_formulas = size_formulas ? size_formulas * 2 : 256;
+        formulas = (struct xlsx_formula *) scxrealloc((char *) formulas, size_formulas * sizeof(struct xlsx_formula));
+    }
+    formulas[n_formulas++] = (struct xlsx_formula) { session->cur_doc->cur_sh, r, c, strdup(formula) };
+}
+
+
+// characters of the names of sheets, functions and cells. the ones that are not ascii can be letters
+#define IS_NAME(c) (isalnum((unsigned char) (c)) || (c) == '_' || (c) == '.' || ((c) & 0x80))
+
+
+/**
+ * \brief Convert the names of the sheets of a formula: from 'My sheet'!A1 to {"My sheet"}!A1
+ * \details The rest of it is converted to uppercase, except texts.
+ * Previous versions of sc-im exported {"My sheet"}!A0 to xlsx, with the row of sc-im
+ * if it was other sheet. Those ones are read too.
+ * \param[in] formula
+ * \param[in] sheet name of the sheet of the cell
+ * \param[in] functions names of functions in xlsx and in sc-im
+ * \param[in] n number of functions
+ * \return formula in the format of sc-im. It must be freed by the caller
+ */
+static char * convert_xlsx_formula(const char * formula, const char * sheet, const char * functions[][2], int n) {
+    const char * s = formula, * end;
+    size_t len = strlen(formula);
+    // the worst case is a function: a @ is added to it. a name of a sheet gets 4 characters more: a! -> {"a"}!
+    char * out = scxmalloc(len * 6 + 1), * o = out;
+    int i;
+
+    while (*s != '\0') {
+        // text. a double quote in it is written twice
+        if (*s == '"') {
+            *o++ = *s++;
+            while (*s != '\0') {
+                if (*s == '"' && s[1] != '"') break;
+                if (*s == '"') *o++ = '\\', s++;
+                *o++ = *s++;
+            }
+            if (*s == '"') *o++ = *s++;
+
+        // 'My sheet'!
+        } else if (*s == '\'') {
+            *o++ = '{';
+            *o++ = '"';
+            for (s++; *s != '\0' && (*s != '\'' || s[1] == '\''); s++) {
+                if (*s == '\'') s++;
+                if (*s == '"') *o++ = '\\';
+                *o++ = *s;
+            }
+            if (*s == '\'') s++;
+            *o++ = '"';
+            *o++ = '}';
+
+        // {"My sheet"}!A0
+        } else if (! strncmp(s, "{\"", 2) && (end = strstr(s, "\"}!")) != NULL) {
+            int same = strlen(sheet) == (size_t) (end - s - 2) && ! strncmp(s + 2, sheet, end - s - 2);
+            end += 3;
+            while (s < end) *o++ = *s++;
+            if (same) continue;
+            while (*s == '$' || isalpha((unsigned char) *s)) *o++ = *s++;
+            if (isdigit((unsigned char) *s)) {
+                o += sprintf(o, "%d", atoi(s) + 1);
+                while (isdigit((unsigned char) *s)) s++;
+            }
+
+        // ONE! or a function, a cell, a number...
+        } else if (IS_NAME(*s)) {
+            for (end = s; IS_NAME(*end); end++);
+            if (*end == '!' && end[1] != '=' && (s == formula || s[-1] != '#')) {
+                *o++ = '{';
+                *o++ = '"';
+                while (s < end) *o++ = *s++;
+                *o++ = '"';
+                *o++ = '}';
+            } else {
+                char * word = strndup(s, end - s);
+                uppercase(word);
+                for (i = 0; i < n; i++) {
+                    char * aux = str_replace(word, functions[i][0], functions[i][1]);
+                    free(word);
+                    word = aux;
+                }
+                strcpy(o, word);
+                o += strlen(o);
+                free(word);
+                s = end;
+            }
+        } else {
+            *o++ = *s++;
+        }
+    }
+    *o = '\0';
+    return out;
+}
+
+
+/**
+ * \brief Import the formula of a cell of the current sheet
  * \param[in] r
  * \param[in] c
  * \param[in] formula
@@ -272,18 +389,10 @@ static void import_xlsx_formula(int r, int c, const char * formula) {
         { "COUNT", "@COUNT" }, { "SUM", "@SUM" }, { "PRODUCT", "@PROD" }, { "AVERAGE", "@AVG" },
         { "MIN", "@MIN" }, { "MAX", "@MAX" }, { "ABS", "@ABS" }, { "STDEV", "@STDDEV" }
     };
-    int i;
-    // work on a copy: the text gets longer than the one in the xml
-    char * strf = strdup(formula);
-    uppercase(strf);
-    for (i = 0; i < (int) (sizeof(functions) / sizeof(functions[0])); i++) {
-        char * aux = str_replace(strf, functions[i][0], functions[i][1]);
-        free(strf);
-        strf = aux;
-    }
+    char * strf = convert_xlsx_formula(formula, session->cur_doc->cur_sh->name, functions, sizeof(functions) / sizeof(functions[0]));
     // we send the formula to the interpreter and hope to resolve it!
     import_number(r, c, strf);
-    free(strf);
+    scxfree(strf);
 }
 
 
@@ -367,12 +476,12 @@ void get_sheet_data(xmlDocPtr doc, xmlDocPtr doc_strings, xmlDocPtr doc_styles) 
 
             } else if (! strcmp(type, "str")) {       // text that is the result of a formula
                 if (value != NULL) text = (char *) xmlStrdup((xmlChar *) value);
-                else if (formula != NULL) import_xlsx_formula(r, c, formula);
+                else if (formula != NULL) add_xlsx_formula(r, c, formula);
 
             // handle the formula if that is what's desidered!!
             // some programs do not save the result: there is just the formula to read
             } else if (formula != NULL && (value == NULL || get_conf_int("xlsx_readformulas"))) {
-                import_xlsx_formula(r, c, formula);
+                add_xlsx_formula(r, c, formula);
 
             } else if (value != NULL && ! strcmp(type, "e")) {
                 import_number(r, c, ! strcmp(value, "#REF!") ? "@ref" : "@err");
@@ -513,7 +622,8 @@ int open_xlsx(char * fname, char * encoding) {
     struct zip * za;
     int err;
     int res = 0;
-    int sheets = 0;
+    int sheets = 0, n_loaded = 0, i;
+    struct sheet ** loaded = NULL;
 
     // open zip file
     if ((za = zip_open(fname, 0, &err)) == NULL) {
@@ -546,7 +656,6 @@ int open_xlsx(char * fname, char * encoding) {
     xmlNode * node = find_node(xmlDocGetRootElement(doc_workbook)->children, "sheets");
     if (node != NULL) node = find_node(node->children, "sheet");
     for (; node != NULL; node = find_node(node->next, "sheet")) {
-        wchar_t cline [BUFFERSIZE];
         char sheet_filename [BUFFERSIZE];
 
         if (! get_xlsx_sheet_filename(doc_rels, node, sheet_filename, sizeof(sheet_filename))) continue;
@@ -559,18 +668,39 @@ int open_xlsx(char * fname, char * encoding) {
         }
 
         char * sheet_name = (char *) xmlGetProp(node, (xmlChar *) "name");
-        swprintf(cline, BUFFERSIZE, L"newsheet \"%s\"", sheet_name == NULL ? "" : sheet_name);
-        send_to_interp(cline);
+        // it is not converted to wide characters: that depends on the locale
+        linelim = 0;
+        line_add_str("newsheet ");
+        line_add_quoted(sheet_name == NULL ? "" : sheet_name);
+        linelim = 0;
+        yyparse();
+        linelim = -1;
         xmlFree(sheet_name);
 
         get_sheet_data(doc, doc_strings, doc_styles);
         xmlFreeDoc(doc);
 
-        struct roman * roman = session->cur_doc;
-        struct sheet * sh = roman->cur_sh;
+        loaded = (struct sheet **) scxrealloc((char *) loaded, (n_loaded + 1) * sizeof(struct sheet *));
+        loaded[n_loaded++] = session->cur_doc->cur_sh;
+    }
+
+    // all the sheets have still the rows of Excel, that begin with 1
+    for (i = 0; i < n_formulas; i++) {
+        session->cur_doc->cur_sh = formulas[i].sh;
+        import_xlsx_formula(formulas[i].row, formulas[i].col, formulas[i].formula);
+        free(formulas[i].formula);
+    }
+    if (formulas != NULL) scxfree((char *) formulas);
+    formulas = NULL;
+    n_formulas = size_formulas = 0;
+
+    for (i = 0; i < n_loaded; i++) {
+        struct sheet * sh = session->cur_doc->cur_sh = loaded[i];
         auto_fit(sh, 0, sh->maxcols, DEFWIDTH);
         deleterow(sh, sh->currow, 1);
     }
+    if (loaded != NULL) scxfree((char *) loaded);
+
     if (sheets == 0) {
         sc_error("xl/workbook.xml has no sheets with cells.");
         res = -1;
@@ -595,24 +725,28 @@ int open_xlsx(char * fname, char * encoding) {
 /**
  * \brief export_xlsx()
  * \param[in] filename
- * \return none
+ * \return 0 on success
  */
 int export_xlsx(char * filename) {
     int row, col;
     struct ent ** pp;
     struct roman * roman = session->cur_doc;
     lxw_workbook  * workbook  = workbook_new(filename);
+    if (workbook == NULL) return -1;
 
     int ignore_hidden = get_conf_int("ignore_hidden");
     struct sheet * sh = roman->first_sh;
     while (sh != NULL) {
+        // the file is not touched until the workbook is closed
+        if (workbook_validate_sheet_name(workbook, sh->name) != LXW_NO_ERROR) {
+            sc_error("The name of the sheet \"%s\" is not valid in xlsx files", sh->name);
+            lxw_workbook_free(workbook);
+            return -1;
+        }
 
         lxw_worksheet * worksheet = workbook_add_worksheet(workbook, sh->name);
-        int bkp_currow = sh->currow;
-        sh->currow = 0;
-        insert_row(sh, 0); //add a row so that scim formulas apply to excel
 
-        for (row = 0; row <= sh->maxrow+1; row++)
+        for (row = 0; row <= sh->maxrow; row++)
             for (pp = ATBL(sh, sh->tbl, row, col = 0); col <= sh->maxcol; col++, pp++) {
                 // ignore hidden rows
                 if (ignore_hidden && sh->row_hidden[row]) continue;
@@ -719,13 +853,11 @@ int export_xlsx(char * filename) {
                             free(st);
                         }
                         format_set_num_format(format, sc_format);
-                        worksheet_write_number(worksheet, row-1, col, ((*pp)->v + offset_at((time_t) floor((*pp)->v))) / 86400 + SERIAL_EPOCH, format);
+                        worksheet_write_number(worksheet, row, col, ((*pp)->v + offset_at((time_t) floor((*pp)->v))) / 86400 + SERIAL_EPOCH, format);
 
                         // formula
                     } else if ((*pp) && (*pp)->expr && get_conf_int("xlsx_readformulas"))  {
-                        linelim = 0;
-                        editexp(sh, (*pp)->row, (*pp)->col);
-                        linelim = -1;
+                        editexp_excel(sh, (*pp)->row, (*pp)->col);
 
                         // names of functions that are different in xlsx
                         static const char * names[][2] = {
@@ -740,27 +872,29 @@ int export_xlsx(char * filename) {
                             free(formula);
                             formula = strf;
                         }
-                        worksheet_write_formula(worksheet, row-1, col, formula, NULL);
-                        worksheet_write_formula_num(worksheet, row-1, col, formula, NULL, (*pp)->v);
+                        worksheet_write_formula(worksheet, row, col, formula, NULL);
+                        worksheet_write_formula_num(worksheet, row, col, formula, NULL, (*pp)->v);
                         free(formula);
 
                         // If a numeric value exists
                     } else if ( (*pp)->flags & is_valid) {
-                        worksheet_write_number(worksheet, row-1, col, (*pp)->v, format);
+                        worksheet_write_number(worksheet, row, col, (*pp)->v, format);
 
                     } else if ((*pp)->label) {
-                        worksheet_write_string(worksheet, row-1, col, (*pp)->label, format);
+                        worksheet_write_string(worksheet, row, col, (*pp)->label, format);
                     }
                     /* TODO: handle hidden rows and columns? */
                 }
             }
-        sh->currow = 0;
-        int_deleterow(sh, 0, 1); /* delete the added row */
-        sh->currow = bkp_currow;
-
         sh = sh->next;
     }
 
+    // if the file can not be written, libxlsxwriter shows its own message. so it is checked before
+    FILE * file = fopen(filename, "ab");
+    if (file == NULL || fclose(file) != 0) {
+        lxw_workbook_free(workbook);
+        return -1;
+    }
     return workbook_close(workbook);
 }
 #endif

@@ -100,6 +100,7 @@ void range_arg(char * s, struct enode * e);
 void editfmt(struct sheet * sh, int row, int col);
 void editv(struct sheet * sh, int row, int col);
 void editexp(struct sheet * sh, int row, int col);
+void editexp_excel(struct sheet * sh, int row, int col);
 void edits(struct sheet * sh, int row, int col, int saveinfile);
 int dateformat(struct sheet * sh, struct ent *v1, struct ent *v2, char * fmt);
 
