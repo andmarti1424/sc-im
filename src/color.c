@@ -649,8 +649,12 @@ int define_color(char * color, int r, int g, int b) {
     // update color value if it already exists
     if ((cc = get_custom_color(color)) != NULL) {
         sc_debug("Color '%s' already defined. Updating its RGB values.", color);
-    } else if ((number_defined_colors = count_custom_colors()) == 24) {
-        sc_error("Could not define color %s. There are already 24 custom colors defined.", color);
+    } else if ((number_defined_colors = count_custom_colors()) >= ui_get_n_colors() - 8) {
+        // scimrc can have all of them, for other terminals. each error would wait for a key
+        if (roman->loading && number_defined_colors < 24)
+            sc_debug("Color '%s' was not defined. There is no place for more of them.", color);
+        else
+            sc_error("Could not define color %s. There are already %d custom colors defined.", color, number_defined_colors);
         return -1;
     } else { // we create a new custom color
         cc = malloc (sizeof(struct custom_color));

@@ -1021,6 +1021,8 @@ Commands for handling cell content:
                 and the terminal must support 256 colors. For example, TERM=xterm-256color.
                 You can check how many colors your terminal supports with: 'tput colors' command.
                 sc-im must also be linked to ncursesw library and not the common ncurses library.
+                Up to 24 colors can be defined. They are 6 if the terminal, or the
+                version of ncurses, can not use more than 256 pairs of colors.
 
                 Example of use:   :define_color "skyblue" 75 50 200
 

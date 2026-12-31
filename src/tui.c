@@ -169,9 +169,9 @@ void ui_start_screen() {
             // values defined in '.sc' files
             set_colors_param_dict();
         }
-        //wbkgd(main_win, COLOR_PAIR((ucolors[DEFAULT].fg+1) * (COLORS) + ucolors[DEFAULT].bg + 2));
-        //wbkgd(input_win, COLOR_PAIR((ucolors[DEFAULT].fg+1) * (COLORS) + ucolors[DEFAULT].bg + 2));
-        //wbkgd(input_pad, COLOR_PAIR((ucolors[DEFAULT].fg+1) * (COLORS) + ucolors[DEFAULT].bg + 2));
+        //wbkgd(main_win, COLOR_PAIR(ucolors[DEFAULT].bg + 2));
+        //wbkgd(input_win, COLOR_PAIR(ucolors[DEFAULT].bg + 2));
+        //wbkgd(input_pad, COLOR_PAIR(ucolors[DEFAULT].bg + 2));
     }
     #endif
 
@@ -356,9 +356,10 @@ void ui_do_welcome() {
     int i;
 
     #ifdef USECOLORS
-    wbkgd(main_win, COLOR_PAIR((ucolors[DEFAULT].fg+1) * (COLORS) + ucolors[DEFAULT].bg + 2));
-    wbkgd(input_win, COLOR_PAIR((ucolors[DEFAULT].fg+1) * (COLORS) + ucolors[DEFAULT].bg + 2));
-    wbkgd(input_pad, COLOR_PAIR((ucolors[DEFAULT].fg+1) * (COLORS) + ucolors[DEFAULT].bg + 2));
+    // pairs from 1 are the default foreground of the terminal, with each background. see ui_start_colors()
+    wbkgd(main_win, COLOR_PAIR(ucolors[DEFAULT].bg + 2));
+    wbkgd(input_win, COLOR_PAIR(ucolors[DEFAULT].bg + 2));
+    wbkgd(input_pad, COLOR_PAIR(ucolors[DEFAULT].bg + 2));
     #endif
 
     // show headings
@@ -441,10 +442,10 @@ void ui_update(int header) {
     if (get_conf_int("nocurses")) return;
 
     #ifdef USECOLORS
-    wbkgd(main_win, COLOR_PAIR((ucolors[DEFAULT].fg+1) * (COLORS) + ucolors[DEFAULT].bg + 2));
+    wbkgd(main_win, COLOR_PAIR(ucolors[DEFAULT].bg + 2));
     // comment this to prevent bold to be reset
-    wbkgd(input_win, COLOR_PAIR((ucolors[DEFAULT].fg+1) * (COLORS) + ucolors[DEFAULT].bg + 2));
-    wbkgd(input_pad, COLOR_PAIR((ucolors[DEFAULT].fg+1) * (COLORS) + ucolors[DEFAULT].bg + 2));
+    wbkgd(input_win, COLOR_PAIR(ucolors[DEFAULT].bg + 2));
+    wbkgd(input_pad, COLOR_PAIR(ucolors[DEFAULT].bg + 2));
     #endif
 
     if (header) {
@@ -646,11 +647,11 @@ void ui_clr_header(int i) {
     if (col_orig > COLS) col_orig = COLS - 1;
 
     if (i == 0) {
-        wbkgd(input_win, COLOR_PAIR((ucolors[DEFAULT].fg+1) * (COLORS) + ucolors[DEFAULT].bg + 2));
+        wbkgd(input_win, COLOR_PAIR(ucolors[DEFAULT].bg + 2));
         wmove(input_win, 0, 0);
         wclrtoeol(input_win);
     } else {
-        wbkgd(input_pad, COLOR_PAIR((ucolors[DEFAULT].fg+1) * (COLORS) + ucolors[DEFAULT].bg + 2));
+        wbkgd(input_pad, COLOR_PAIR(ucolors[DEFAULT].bg + 2));
         getyx(input_pad, row_orig, col_orig);
         wmove(input_pad, 0, 0);
         wclrtoeol(input_pad);
@@ -1553,6 +1554,21 @@ char * ui_query(char * initial_msg) {
 
 
 /**
+ * \brief Get the number of colors that can be used: the 8 ones of ncurses, and the ones defined by the user
+ * \details There is a pair for each foreground and background, and the default color of the terminal is other one.
+ * Old versions of ncurses, some builds of it, and some terminals have no more than 256 pairs.
+ * \return number of colors
+ */
+int ui_get_n_colors() {
+    if (COLORS <= 8) return 8;
+#ifdef NCURSES_EXT_COLORS
+    if (COLOR_PAIRS > 33 * 33) return 32;
+#endif
+    return 14;
+}
+
+
+/**
  * \brief Set a color
  * if bg_override != -1 (DEFAULT_COLOR) set this instead of uc->bg
  *
@@ -1576,8 +1592,7 @@ void ui_set_ucolor(WINDOW * w, struct ucolor * uc, int bg_override) {
     if (uc->underline) attr |= A_UNDERLINE;
 
     // see in ui_start_colors() the explanation of this
-    int def = 9;
-    if (COLORS > 8) def = 33;
+    int def = ui_get_n_colors() + 1;
     //
 
     if (uc->bg == NONE_COLOR || uc->fg == NONE_COLOR) {
@@ -1590,7 +1605,8 @@ void ui_set_ucolor(WINDOW * w, struct ucolor * uc, int bg_override) {
     } else {
         color = (uc->fg+1)*def + bg_override + 2;
     }
-    wattr_set (w, attr | COLOR_PAIR(color), color, NULL);
+    // not with COLOR_PAIR(): it has place for 256 pairs, and the rest of a bigger number are other attributes
+    wattr_set (w, attr, color, NULL);
 }
 
 
@@ -1612,8 +1628,7 @@ void ui_start_colors() {
      * we also have 24 custom colors.
      * that makes 33 x 33 combinations
      */
-    int def = 9;
-    if (COLORS > 8) def = 33;
+    int def = ui_get_n_colors() + 1;
     for (i=0; i < def; i++) {     // fg
         for (j=0; j < def; j++) { // bg
             /*

@@ -19,6 +19,9 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/31/2026:
+            Fix blinking screen, and background with inverted colors, with ncurses 6.0 and older ones. Issue #767.
+            Fix colors defined with define_color in terminals with just 256 pairs of colors: up to 6 can be defined.
+
             Mappings are used only where a command can begin: "go" still works if "o" is mapped. Issue #731.
             If you relied on it, map the whole command: nnoremap "fo" "fl".
             The order in which mappings are defined does not matter. Issue #800.

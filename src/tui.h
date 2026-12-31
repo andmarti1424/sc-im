@@ -94,6 +94,7 @@ extern int error_count;
 extern int hold_errors;
 void ui_sc_msg(char * s, int type, ...);
 
+int ui_get_n_colors();
 void ui_set_ucolor(WINDOW * w, struct ucolor * uc, int bg_override);
 int ui_show_content(WINDOW * win, int mxrow, int mxcol);
 void ui_show_sc_row_headings(WINDOW * win, int mxrow);
