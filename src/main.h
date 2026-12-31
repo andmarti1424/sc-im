@@ -50,7 +50,7 @@ void delete_structures();
 
 void read_argv(int argc, char ** argv);
 void read_stdin();
-void handle_argv_exports();
+int handle_argv_exports();
 void show_version_and_quit();
 void show_usage_and_quit();
 

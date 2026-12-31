@@ -1323,6 +1323,9 @@ Commands for handling cell content:
     The following special keys can be used for mappings:
     <CR> <C-x> <TAB> <LEFT> <RIGHT> <DOWN> <UP> <DEL> <BS> <HOME> <END>
     <PGDOWN> <PGUP> <ESC>
+    <C-m> can not be mapped: terminals send the same key code for it and for
+    the Enter key, so mapping it would change the Enter key too. That is why
+    it is disabled. Use <CR> if you want to map both of them.
 
     If an existing map sequence is remapped, it is replaced with the new one.
     Mapping is recursive by default. The non-recursive versions of :nmap,
@@ -1967,6 +1970,15 @@ Commands for handling cell content:
         second argument by ending the command line (first argument) with a "#"
         shell comment.
 
+        The second argument is a number: a cell with a text is passed as 0. To
+        use the text of a cell, join it to the command.
+
+        Example:
+            @ext("echo "#A1#" #", 0)
+
+        The shell interprets that text, so do not use it with sheets that you
+        do not trust.
+
     @coltoa({expr})
         Return a string name for a column from the numeric result of {expr}.
 
@@ -2233,6 +2245,14 @@ Commands for handling cell content:
         ./sc-im --quit_afterload --nocurses --export_tab
         ./sc-im --quit_afterload --nocurses --export_mkd
         ./sc-im --quit_afterload --nocurses --export_txt # (or just --export)
+    They are written to the standard output.
+
+    Export all the sheets to a xlsx file, that is replaced if it exists:
+        ./sc-im --quit_afterload --nocurses --export_xlsx=out.xlsx file.sc
+    The name of the file is needed. If the file can not be written, the exit
+    status is not 0.
+    The values of the formulas are exported. To export the formulas, add
+    --xlsx_readformulas.
 
     If you set the --quit_afterload flag, sc-im will quit after loading all
     files, but before becoming interactive.

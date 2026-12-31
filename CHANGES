@@ -24,6 +24,13 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/31/2026:
+            Added --export_xlsx=FILE to export all the sheets to xlsx without interaction. Issue #926.
+            Fix options passed as arguments that were ignored if their value was too long, as in --output.
+            Doc: explain why <C-m> can not be mapped, and how to use the text of a cell in @ext.
+
+            Faster update of the cells that depend on the one that changes, in sheets with many formulas
+            Added test71.
+
             Faster update of the cells that depend on the one that changes, in sheets with many formulas
             Added test71.
 

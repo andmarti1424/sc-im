@@ -68,6 +68,7 @@
 #include "format.h"
 #include "maps.h"
 #include "yank.h"
+#include "formats/xlsx.h"
 #include "file.h"
 #include "utils/dictionary.h"
 #include "utils/string.h"
@@ -351,7 +352,7 @@ int main (int argc, char ** argv) {
     #endif
 
     // handle --exports passed as argv
-    handle_argv_exports();
+    int export_error = handle_argv_exports();
 
     while ( ! shall_quit && ! get_conf_int("quit_afterload")) {
         // save current time for runtime timer
@@ -380,7 +381,7 @@ int main (int argc, char ** argv) {
     }
     if (get_conf_int("nocurses") && f != NULL && f != stdin) fclose(f);
 
-    return shall_quit == -1 ? exit_app(-1) : exit_app(0);
+    return shall_quit == -1 || export_error ? exit_app(-1) : exit_app(0);
 }
 
 
@@ -567,7 +568,14 @@ void read_argv(int argc, char ** argv) {
     int i;
     for (i = 1; i < argc; i++) {
         if ( ! strncmp(argv[i], "--", 2) ) {       // it was passed a parameter
-            parse_str(user_conf_d, argv[i] + 2, 0);
+            char * value = strchr(argv[i], '=');
+            if (value != NULL) {                   // it can have any length
+                char * key = strndup(argv[i] + 2, value - argv[i] - 2);
+                put(user_conf_d, key, value + 1);
+                free(key);
+            } else {
+                parse_str(user_conf_d, argv[i] + 2, 0);
+            }
         } else {                                   // it was passed a file
             //printf("%s-\n", argv[i]);
             strncpy(loadingfile, argv[i], PATHLEN-1);
@@ -579,11 +587,12 @@ void read_argv(int argc, char ** argv) {
 
 
 /**
- * \brief handle_argv_exports()
+ * \brief Export the sheet as the arguments say, without interaction
  * TODO: move to a new offline.c
- * \return none
+ * \return 0 on success; -1 on errors
  */
-void handle_argv_exports() {
+int handle_argv_exports() {
+    int res = 0;
     if (get_conf_value("export_csv") && session->cur_doc != NULL) {
         export_delim(NULL, ',', 0, 0, session->cur_doc->cur_sh->maxrow, session->cur_doc->cur_sh->maxcol, 0);
     }
@@ -599,7 +608,26 @@ void handle_argv_exports() {
     if ((get_conf_value("export") || get_conf_value("export_txt")) && session->cur_doc != NULL) {
         export_plain(NULL, 0, 0, session->cur_doc->cur_sh->maxrow, session->cur_doc->cur_sh->maxcol);
     }
-    return;
+
+    // the other ones are written to stdout. this one has all the sheets, and it needs a file
+    char * xlsx = get_conf_value("export_xlsx");
+    if (xlsx != NULL && session->cur_doc != NULL) {
+#ifdef XLSX_EXPORT
+        FILE * file;
+        if (xlsx[0] == '\0' || ! strcmp(xlsx, "1")) {   // "1" is the value of an argument without it
+            sc_error("The name of the file is needed: --export_xlsx=FILE");
+            res = -1;
+        // if it can not be written, libxlsxwriter shows its own message. so it is checked before
+        } else if ((file = fopen(xlsx, "ab")) == NULL || fclose(file) != 0 || export_xlsx(xlsx) != 0) {
+            sc_error("Could not write file \"%s\"", xlsx);
+            res = -1;
+        }
+#else
+        sc_error("XLSX export support not compiled in");
+        res = -1;
+#endif
+    }
+    return res;
 }
 
 
