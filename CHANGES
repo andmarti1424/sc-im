@@ -24,6 +24,15 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/31/2026:
+            Fix paste of a row in other sheet: it replaced the current row, instead of inserting a new one
+            Added test65.
+
+            Empty cells are yanked too: pasting them clears the destination, as in Excel
+            Fix position of the cells when pasting rows and columns that begin with empty cells
+            Fix paste over a selected range if the yanked one had empty cells
+            Pf removes the format of the destination if the yanked cell has none
+            Added test64.
+
             Double quotes of a text are just one character for @len, @substr, @replace, etc. They can be typed without a backslash
             Dates and times of xlsx files are shown as in Excel: d/m/yyyy or h:mm have just the digits that are needed
             Cells of a circular reference show ERROR after a recalc

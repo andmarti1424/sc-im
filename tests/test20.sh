@@ -102,11 +102,9 @@ test_changes "$(yank A0:C1)\nGOTO P0\n$PASTE\n$(yank P0:Q2)\nGOTO S0\n$PASTE" "l
 test_changes "$(yank A0:C0)\n$PASTE\nGOTO I6\n$PASTE" "let F2 = 1\nlet F3 = 2\nlet F4 = 3\nlet I6 = 1\nlet I7 = 2\nlet I8 = 3"
 
 ### empty cells
-# the top left cell is empty: the others keep their place. (the command creates the
-# cells of both corners, so here A7 is pasted as an empty cell. See also the last tests)
+# the empty cells replace what is in the destination, as in Excel. the others keep their place
 test_changes "$(yank A7:B8)\nGOTO I6\n$PASTE" "let I7 = 72\nlet J6 = 81\nlet J7 = 82\nlost I6"
-# as with a normal paste, an empty cell does not delete the one below
-test_changes "$(yank A10:C10)\n$PASTE" "let F2 = 101\nlet F4 = 103"
+test_changes "$(yank A10:C10)\n$PASTE" "let F2 = 101\nlet F4 = 103\nlost F3"
 
 ### contents: strings, alignment, formats and formulas
 test_changes "$(yank A3:C3)\nGOTO I6\n$PASTE" 'fmt I8 "#,##0.00"\nleftstring I6 = "left"\nlet I8 = 3.5\nrightstring I7 = "right"'
@@ -192,7 +190,7 @@ test_keys "${SELECT}${GO}Ptu"$'\x12' "$RANGE"
 test_keys "gg0jjjjjjjjjjjjjjyrkkkkkkkkklllllllllllllllPt" "let P5 = 141\nlet P6 = 142"
 # select from B8 to A7, that does not exist, and paste in the first row and column.
 # The position of the first cell was wrong, and out of the sheet
-test_keys "gg0ljjjjjjjjvhkygg0Pt" "let A1 = 72\nlet B0 = 81\nlet B1 = 82"
+test_keys "gg0ljjjjjjjjvhkygg0Pt" "let A1 = 72\nlet B0 = 81\nlet B1 = 82\nlost A0"
 # colors
 test_keys $'gg0:cellcolor C3 "fg=RED bold=1"\njjjvllygg0lllllllljjjjjjPt' 'cellcolor C3 "fg=RED bold=1"\ncellcolor I8 "fg=RED bold=1"\nfmt I8 "#,##0.00"\nleftstring I6 = "left"\nlet I8 = 3.5\nrightstring I7 = "right"'
 

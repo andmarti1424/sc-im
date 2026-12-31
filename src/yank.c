@@ -75,8 +75,8 @@ char type_of_yank;            // yank type. c=col, r=row, a=range, e=cell, '\0'=
 static struct ent_ptr * yanklist;
 struct ent_ptr * yanklist_tail;   // so we can always add ents at the end of the list easily
 unsigned int yanked_cells = 0;// keeping this helps performance
-static int yank_tlrow = 0;    // top left cell of the yanked area. It may be empty, and
-static int yank_tlcol = 0;    // then it is not in yanklist
+static int yank_tlrow = 0;    // top left cell of the yanked area
+static int yank_tlcol = 0;
 
 
 /**
@@ -172,9 +172,21 @@ void yank_area(struct sheet * sh, int tlrow, int tlcol, int brrow, int brcol, ch
     int ignore_hidden = get_conf_int("ignore_hidden");
 
     struct ent * e_ori;
+
+    // in rows and columns, the empty cells that are after the last one with something are not needed
+    if (type == YANK_ROW || type == YANK_COL) {
+        int last = type == YANK_ROW ? tlcol : tlrow;
+        for (r = tlrow; r <= brrow; r++)
+            for (c = tlcol; c <= brcol; c++)
+                if (*ATBL(sh, sh->tbl, r, c) != NULL) last = type == YANK_COL ? r : c > last ? c : last;
+        if (type == YANK_ROW) brcol = last;
+        else brrow = last;
+    }
+
     // ask for memory to keep struct ent_ptr * and struct ent * for the whole range
-    struct ent_ptr * y_cells = (struct ent_ptr *) calloc((brrow-tlrow+1)*(brcol-tlcol+1), sizeof(struct ent_ptr));
-    struct ent * y_cells_vp = (struct ent *) calloc((brrow-tlrow+1)*(brcol-tlcol+1), sizeof(struct ent));
+    unsigned int size = (unsigned int) (brrow-tlrow+1) * (unsigned int) (brcol-tlcol+1);
+    struct ent_ptr * y_cells = (struct ent_ptr *) calloc(size, sizeof(struct ent_ptr));
+    struct ent * y_cells_vp = (struct ent *) calloc(size, sizeof(struct ent));
 
 
     // work on issue 674
@@ -186,7 +198,7 @@ void yank_area(struct sheet * sh, int tlrow, int tlcol, int brrow, int brcol, ch
         for (c = tlcol; c <= brcol; c++) {
             e_ori = *ATBL(sh, sh->tbl, r, c);
 
-            if (e_ori == NULL) continue;
+            if (e_ori == NULL && type == YANK_SORT) continue;
 
             // initialize the 'ent'
             y_cells->vp = y_cells_vp++;
@@ -194,11 +206,12 @@ void yank_area(struct sheet * sh, int tlrow, int tlcol, int brrow, int brcol, ch
 
             // Copy 'e_ori' contents to 'y_cells' ent
             y_cells->sheet = sh;
-            copyent(y_cells->vp, sh, e_ori, 0, 0, 0, 0, 0, 0, 0);
+            // the empty cells are kept too: when pasting, they replace what is in the destination
+            if (e_ori != NULL) copyent(y_cells->vp, sh, e_ori, 0, 0, 0, 0, 0, 0, 0);
 
             // Important: each 'ent' element keeps the corresponding row and col
-            (y_cells)->vp->row = e_ori->row;
-            (y_cells)->vp->col = e_ori->col;
+            (y_cells)->vp->row = r;
+            (y_cells)->vp->col = c;
 
             // work on issue 674
             // if ignore_hidden is set we subtract that number to the internal row so all the pasted rows are
@@ -238,6 +251,21 @@ static void paste_position(struct ent * p, int diffr, int diffc, int type_paste,
 
 
 /**
+ * \brief Check if a yanked cell is empty, and pasting it does not change anything
+ * \param[in] sh sheet where it is pasted
+ * \param[in] p yanked cell
+ * \param[in] r row where it is pasted
+ * \param[in] c column where it is pasted
+ * \param[in] over_cells: set if it is pasted over other cells. If not, the row or the column was just inserted
+ * \return 1 if so
+ */
+static int nothing_to_paste(struct sheet * sh, struct ent * p, int r, int c, int over_cells) {
+    if (p->flags & (is_valid | is_locked) || p->label || p->expr || p->format || p->ucolor || p->pad) return 0;
+    return ! over_cells || r >= sh->maxrows || c >= sh->maxcols || *ATBL(sh, sh->tbl, r, c) == NULL;
+}
+
+
+/**
  * \brief paste_yanked_ents()
  *
  * \details This function is used for pasting ents that were yanked
@@ -270,7 +298,7 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
     if (yanklist == NULL) return 0;
 
     struct ent_ptr * yl = yanklist;
-    struct ent_ptr * yll = yl;
+    struct ent_ptr * yll, * last = NULL;
     int diffr = 0, diffc = 0 , ignorelock = 0;
     int r, c;
     int inserted = 0; // set if rows or columns were inserted to paste over them
@@ -301,7 +329,7 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
         while (c--) above ? insert_row(sh, 0) : insert_row(sh, 1);
         if (! above) sh->currow = forw_row(sh, 1)->row;                   // paste below
         diffr = sh->currow - yl->vp->row;
-        diffc = yl->vp->col;
+        diffc = 0;
         fix_marks(sh, yank_arg, 0, sh->currow, sh->maxrow, 0, sh->maxcol);
 #ifdef UNDO
         save_undo_range_shift(yank_arg, 0, sh->currow, 0, sh->currow - 1 + yank_arg, sh->maxcol);
@@ -311,13 +339,27 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
         int c = yank_arg;
         inserted = 1;
         while (c--) above ? insert_col(sh, 1) : insert_col(sh, 0);        // insert cols to the right if above or to the left
-        diffr = yl->vp->row;
+        diffr = 0;
         diffc = sh->curcol - yl->vp->col;
         fix_marks(sh, 0, yank_arg, 0, sh->maxrow, sh->curcol, sh->maxcol);
 #ifdef UNDO
         save_undo_range_shift(0, yank_arg, 0, sh->curcol, sh->maxrow, sh->curcol - 1 + yank_arg);
 #endif
     }
+
+    // use a list with just the cells that change something
+    int over_cells = type_of_yank == YANK_RANGE || type_of_yank == YANK_CELL || type_paste == YANK_TRANSPOSE;
+    struct ent_ptr * to_paste = (struct ent_ptr *) scxmalloc(yanked_cells * sizeof(struct ent_ptr));
+    int n = 0;
+    for (yll = yl; yll != NULL; yll = yll->next) {
+        paste_position(yll->vp, diffr, diffc, type_paste, &r, &c);
+        if (type_of_yank != YANK_SORT && nothing_to_paste(sh, yll->vp, r, c, over_cells)) continue;
+        to_paste[n] = *yll;
+        to_paste[n].next = NULL;
+        if (last != NULL) last->next = &to_paste[n];
+        last = &to_paste[n++];
+    }
+    yl = yll = n ? to_paste : NULL;
 
     // paste cell or range
     if (type_of_yank == YANK_RANGE || type_of_yank == YANK_CELL || type_paste == YANK_TRANSPOSE) {
@@ -330,6 +372,7 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
 #ifdef UNDO
                 dismiss_undo_item(NULL);
 #endif
+                scxfree((char *) to_paste);
                 return -2;
             }
             checkbounds(sh, &r, &c);
@@ -337,6 +380,7 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
 #ifdef UNDO
                 dismiss_undo_item(NULL);
 #endif
+                scxfree((char *) to_paste);
                 return -1;
             }
             yll = yll->next;
@@ -446,5 +490,6 @@ int paste_yanked_ents(struct sheet * sh, int above, int type_paste) {
     if (deps != NULL) free(deps);
     deps = NULL;
 #endif
+    scxfree((char *) to_paste);
     return 0;
 }

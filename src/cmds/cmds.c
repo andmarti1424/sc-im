@@ -485,7 +485,7 @@ void copyent(struct ent * n, struct sheet * sh_p, struct ent * p, int dr, int dc
         if (n->format) scxfree(n->format);
             n->format = scxmalloc((unsigned) (strlen(p->format) + 1));
         (void) strcpy(n->format, p->format);
-    } else if (special != 'v' && special != 'f') {
+    } else if (special != 'v') {
         if (n->format) scxfree(n->format);
         n->format = NULL;
     }
@@ -511,7 +511,7 @@ void copyent(struct ent * n, struct sheet * sh_p, struct ent * p, int dr, int dc
     }
 
     // used for undoing / redoing cells that has errors
-    n->cellerror = p->cellerror;
+    if (special != 'f') n->cellerror = p->cellerror;
 
     if (special == 'c' && n->expr) {
         // the formula is new, so its dependencies have to be added to the graph
