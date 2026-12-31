@@ -2051,6 +2051,55 @@ struct ent * go_backward(struct sheet * sh) {
 
 
 /**
+ * \brief Count the lines of a text. They are separated by \n, that are two characters: a backslash and a n
+ * \param[in] text
+ * \return number of lines
+ */
+int count_text_lines(const char * text) {
+    int n = 1;
+    while ((text = strstr(text, "\\n")) != NULL) {
+        text += 2;
+        n++;
+    }
+    return n;
+}
+
+
+/**
+ * \brief Get the width of the longest line of a text
+ * \param[in] text its lines are separated by \n
+ * \return width in the screen
+ */
+static int longest_line(const wchar_t * text) {
+    int width, max = 0;
+    const wchar_t * end;
+    while (1) {
+        end = wcsstr(text, L"\\n");
+        width = wcswidth(text, end == NULL ? wcslen(text) : (size_t) (end - text));
+        if (width > max) max = width;
+        if (end == NULL) return max;
+        text = end + 2;
+    }
+}
+
+
+/**
+ * \brief Increase the height of a row, if it is needed to show some lines. It is never decreased
+ * \param[in] sh
+ * \param[in] row
+ * \param[in] lines
+ * \return none
+ */
+void grow_row(struct sheet * sh, int row, int lines) {
+    if (lines > UCHAR_MAX) lines = UCHAR_MAX;
+    if (! get_conf_int("nocurses") && lines > SC_DISPLAY_ROWS) lines = SC_DISPLAY_ROWS;
+    if (lines <= sh->row_format[row]) return;
+    sh->row_format[row] = lines;
+    if (! session->cur_doc->loading) session->cur_doc->modflg++;
+}
+
+
+/**
  * \brief auto_fit()
  * \param[in] struct sheet * sh
  * \param[in] ci
@@ -2073,6 +2122,7 @@ void auto_fit(struct sheet * sh, int ci, int cf, int min) {
 #endif
 
     checkbounds(sh, &(sh->maxrow), &cf);
+    int * lines = calloc(sh->maxrow + 1, sizeof(int)); // the ones of the text with more lines of each row
 
     for (c = ci; c <= cf; c++) {
 #ifdef UNDO
@@ -2091,7 +2141,9 @@ void auto_fit(struct sheet * sh, int ci, int cf, int min) {
                     result = mbsrtowcs(widestring, &mbsptr, BUFFERSIZE - 1, &state);
                     widestring[BUFFERSIZE - 1] = L'\0'; // a longer text is cut
                     if ( result != (size_t)-1 )
-                        sum += wcswidth(widestring, wcslen(widestring));
+                        sum += longest_line(widestring);
+                    int n = count_text_lines(p->label);
+                    if (n > lines[r]) lines[r] = n;
                 }
                 if (p->flags & is_valid) {
                     if (is_date) format_date(field, sizeof(field), p->format + 1, p->v);
@@ -2106,6 +2158,17 @@ void auto_fit(struct sheet * sh, int ci, int cf, int min) {
         add_undo_col_format(c, 'A', sh->fwidth[c], sh->precision[c], sh->realfmt[c]);
 #endif
     }
+    for (r = 0; r <= sh->maxrow; r++) {
+        if (lines[r] <= sh->row_format[r]) continue;
+#ifdef UNDO
+        add_undo_row_format(r, 'R', sh->row_format[r]);
+#endif
+        grow_row(sh, r, lines[r]);
+#ifdef UNDO
+        add_undo_row_format(r, 'A', sh->row_format[r]);
+#endif
+    }
+    free(lines);
 #ifdef UNDO
     end_undo_action();
 #endif
@@ -2862,6 +2925,59 @@ int calc_mobile_cols(struct sheet * sh, int *last_p) {
 
 
 /**
+ * \brief Align a text with several lines, for pad_and_align()
+ * \details Each line takes one or more rows of the cell, and each row is filled with spaces up to the width of the column.
+ * \param[in] text its lines are separated by \n
+ * \param[in] num number to show after the text, to the right
+ * \param[in] cut 1 to cut the lines that are longer than the column, instead of continuing them in the next row
+ * \param[out] out text for all the rows. NULL to just count them. It has a size of FBUFLEN
+ * \return number of rows
+ */
+static int align_lines(const wchar_t * text, const char * num, int col_width, int align, int padding, int cut, wchar_t * out) {
+    int rows = 0, len = 0, num_len = strlen(num), num_done = ! num_len;
+    int width = col_width - padding;
+
+    while (1) {
+        const wchar_t * end = wcsstr(text, L"\\n");
+        const wchar_t * eol = end == NULL ? text + wcslen(text) : end;
+
+        do { // each row of the line
+            int n = 0, w = 0, spaces, i;
+            while (text + n < eol && w + wcwidth(text[n]) <= width) w += wcwidth(text[n++]);
+            if (n == 0 && text < eol) text++; // a character that is wider than the column is not shown
+            int with_num = end == NULL && text + n == eol && ! num_done && w + num_len <= width;
+            if (out != NULL && len + col_width < FBUFLEN) {
+                spaces = align == 1 ? width - w : align == 0 ? (width - w) / 2 : 0;
+                if (with_num && spaces > width - w - num_len) spaces = width - w - num_len;
+                for (i = 0; i < padding + spaces; i++) out[len++] = L' ';
+                for (i = 0; i < n; i++) out[len++] = text[i];
+                for (i = spaces + w; i < width - (with_num ? num_len : 0); i++) out[len++] = L' ';
+                for (i = 0; with_num && i < num_len; i++) out[len++] = num[i];
+            }
+            if (with_num) num_done = 1;
+            rows++;
+            text = cut ? eol : text + n;
+        } while (text < eol);
+
+        if (end == NULL) break;
+        text = end + 2;
+    }
+
+    // there was no place for the number next to the last line
+    if (! num_done) {
+        int i, n = num_len > width ? width : num_len;
+        rows++;
+        if (out != NULL && len + col_width < FBUFLEN) {
+            for (i = 0; i < col_width - n; i++) out[len++] = L' ';
+            for (i = num_len - n; i < num_len; i++) out[len++] = num[i];
+        }
+    }
+    if (out != NULL) out[len] = L'\0';
+    return rows;
+}
+
+
+/**
  * \brief pad_and_align
  *
  * \details This function aligns text of a cell (align = 0 center,
@@ -2918,12 +3034,27 @@ void pad_and_align (char * str_value, char * numeric_value, int col_width, int a
         return;
     }
 
+    // several lines. with a number, a text aligned to the right is not shown
+    int is_multiline = result != (size_t) -1 && wcsstr(wcs_value, L"\\n") != NULL;
+    if (is_multiline && align == 1 && num_len) {
+        str_len = 0;
+        is_multiline = 0;
+    }
+    int exceeds = is_multiline ? align_lines(wcs_value, numeric_value, col_width, align, padding, 0, NULL) > rowfmt
+                               : str_len + num_len + padding > col_width * rowfmt;
+
     // If content exceedes column width, outputs n number of '*' needed to fill column width
-    if (str_len + num_len + padding > col_width * rowfmt && ! get_conf_int("truncate") &&
+    if (exceeds && ! get_conf_int("truncate") &&
         ! get_conf_int("overlap") && ! get_conf_int("autowrap")) {
         if (padding) wmemset(str_out, L' ', padding);
         wmemset(str_out + padding, L'*', col_width - padding);
         str_out[col_width] = L'\0';
+        free(str_in);
+        return;
+    }
+
+    if (is_multiline) {
+        align_lines(wcs_value, numeric_value, col_width, align, padding, exceeds && get_conf_int("truncate"), str_out);
         free(str_in);
         return;
     }
@@ -2963,17 +3094,8 @@ void pad_and_align (char * str_value, char * numeric_value, int col_width, int a
     }
 
     // Similar condition to max width '*' condition above, but just trims instead
-    if (str_len + num_len + padding > col_width * rowfmt && get_conf_int("truncate")) {
+    if (exceeds && get_conf_int("truncate")) {
         str_out[col_width] = '\0';
-    }
-
-    // on each \n chars, replace with n number of L' ' to complete column width
-    int posnl, leftnl = 0;
-    while ((posnl = wstr_in_wstr(str_out, L"\\n")) != -1) {
-        del_range_wchars(str_out, posnl, posnl+1);
-        if (posnl <= col_width) leftnl = col_width - posnl;
-        else leftnl = col_width - posnl % col_width;
-        while (leftnl-- > 0) add_wchar(str_out, L' ', posnl);
     }
 
     free(str_in);

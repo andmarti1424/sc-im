@@ -93,6 +93,28 @@ static xmlNode * find_node(xmlNode * node, const char * name) {
 
 
 /**
+ * \brief Convert the line breaks of a text to the ones of sc-im: a backslash and a n
+ * \param[in] text it is freed
+ * \return new text. It must be freed with xmlFree()
+ */
+static char * convert_line_breaks(char * text) {
+    char * s, * out = xmlMalloc(strlen(text) * 2 + 1), * o = out;
+    for (s = text; *s != '\0'; s++) {
+        if (*s != '\n' && *s != '\r') {
+            *o++ = *s;
+            continue;
+        }
+        if (*s == '\r' && s[1] == '\n') s++;
+        *o++ = '\\';
+        *o++ = 'n';
+    }
+    *o = '\0';
+    xmlFree(text);
+    return out;
+}
+
+
+/**
  * \brief Get the text of a cell, or of a shared string
  * \details If it has several formats, it is split in parts, and each one has its text: <r><t>ne</t></r><r><t>gro</t></r>
  * \param[in] node si or is
@@ -111,8 +133,7 @@ static char * get_xlsx_text(xmlNode * node) {
         text = xmlStrcat(text, part);
         xmlFree(part);
     }
-    clean_carrier((char *) text); // we handle padding
-    return (char *) text;
+    return convert_line_breaks((char *) text);
 }
 
 
@@ -475,7 +496,7 @@ void get_sheet_data(xmlDocPtr doc, xmlDocPtr doc_strings, xmlDocPtr doc_styles) 
                 text = get_xlsx_text(find_node(cell->children, "is"));
 
             } else if (! strcmp(type, "str")) {       // text that is the result of a formula
-                if (value != NULL) text = (char *) xmlStrdup((xmlChar *) value);
+                if (value != NULL) text = convert_line_breaks((char *) xmlStrdup((xmlChar *) value));
                 else if (formula != NULL) add_xlsx_formula(r, c, formula);
 
             // handle the formula if that is what's desidered!!
@@ -881,7 +902,14 @@ int export_xlsx(char * filename) {
                         worksheet_write_number(worksheet, row, col, (*pp)->v, format);
 
                     } else if ((*pp)->label) {
-                        worksheet_write_string(worksheet, row, col, (*pp)->label, format);
+                        if (count_text_lines((*pp)->label) > 1) {
+                            // Excel needs "wrap text" to show the line breaks
+                            char * text = str_replace((*pp)->label, "\\n", "\n");
+                            format_set_text_wrap(format);
+                            worksheet_write_string(worksheet, row, col, text, format);
+                            free(text);
+                        } else
+                            worksheet_write_string(worksheet, row, col, (*pp)->label, format);
                     }
                     /* TODO: handle hidden rows and columns? */
                 }

@@ -1744,13 +1744,14 @@ int export_markdown(char * fname, int r0, int c0, int rn, int cn) {
 
                     // a text that does not fit in the column is exported anyway, since columns do not need to be aligned
                     wchar_t wtext[FBUFLEN] = L"";
-                    if (mbstowcs(wtext, text, FBUFLEN - 1) != (size_t) -1 && roman->cur_sh->row_format[row] == 1 &&
-                        wcswidth(wtext, wcslen(wtext)) > roman->cur_sh->fwidth[col]) {
+                    if ((mbstowcs(wtext, text, FBUFLEN - 1) != (size_t) -1 && roman->cur_sh->row_format[row] == 1 &&
+                        wcswidth(wtext, wcslen(wtext)) > roman->cur_sh->fwidth[col]) ||
+                        count_text_lines(text) > roman->cur_sh->row_format[row]) {
                         fprintf (f, "%s", text);
                     } else {
                         pad_and_align (text, num, roman->cur_sh->fwidth[col], align, 0, out, roman->cur_sh->row_format[row]);
 
-                        wchar_t new[wcslen(out)+1];
+                        wchar_t new[wcslen(out) + roman->cur_sh->fwidth[col] + 1]; // it is filled with spaces
                         wcscpy(new, out);
                         int cw = count_width_widestring(new, roman->cur_sh->fwidth[col]);
 
@@ -1759,7 +1760,7 @@ int export_markdown(char * fname, int r0, int c0, int rn, int cn) {
                             for (count_row = 0; count_row < rowfmt; count_row++) {
                                 cw = count_width_widestring(new, roman->cur_sh->fwidth[col]);
                                 if (cw) del_range_wchars(new, 0, cw-1);
-                                int whites = roman->cur_sh->fwidth[col] - wcslen(new);
+                                int whites = roman->cur_sh->fwidth[col] - wcswidth(new, wcslen(new));
                                 while (whites-- > 0) add_wchar(new, L' ', wcslen(new));
                             }
                             new[cw] = L'\0';
@@ -1906,7 +1907,7 @@ void export_plain(char * fname, int r0, int c0, int rn, int cn) {
 
                     pad_and_align (text, num, roman->cur_sh->fwidth[col], align, 0, out, roman->cur_sh->row_format[row]);
 
-                    wchar_t new[wcslen(out)+1];
+                    wchar_t new[wcslen(out) + roman->cur_sh->fwidth[col] + 1]; // it is filled with spaces
                     wcscpy(new, out);
                     int cw = count_width_widestring(new, roman->cur_sh->fwidth[col]);
 
@@ -1915,7 +1916,7 @@ void export_plain(char * fname, int r0, int c0, int rn, int cn) {
                         for (count_row = 0; count_row < rowfmt; count_row++) {
                             cw = count_width_widestring(new, roman->cur_sh->fwidth[col]);
                             if (cw) del_range_wchars(new, 0, cw-1);
-                            int whites = roman->cur_sh->fwidth[col] - wcslen(new);
+                            int whites = roman->cur_sh->fwidth[col] - wcswidth(new, wcslen(new));
                             while (whites-- > 0) add_wchar(new, L' ', wcslen(new));
                         }
                         new[cw] = L'\0';

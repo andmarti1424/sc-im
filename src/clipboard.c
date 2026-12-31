@@ -339,7 +339,8 @@ int save_plain(FILE * fout, int r0, int c0, int rn, int cn) {
                             scxfree(s);
                             num[0] = '\0';
                         }
-                        pad_and_align(text, num, out_widths[col-c0], align, 0, out, roman->cur_sh->row_format[row]);
+                        // without wysiwyg the whole text is copied, no matter the height of the row
+                        pad_and_align(text, num, out_widths[col-c0], align, 0, out, conf_clipboard_wysiwyg ? roman->cur_sh->row_format[row] : UCHAR_MAX);
                         fwprintf(fout, L"%ls", out);
                     }
                 } else if (! emptyfield) {

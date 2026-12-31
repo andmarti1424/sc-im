@@ -205,7 +205,8 @@ Commands for handling cell content:
                  Note: USELOCALE has to be enabled during build.
 
      aa    c-j   Auto-resize the selected column(s) to accommodate the widest
-                 cells.
+                 cells. If there are texts with \n, the height of their rows is
+                 increased to show all the lines.
 
  Other commands:
      ^L          Redraw the screen.
@@ -265,7 +266,7 @@ Commands for handling cell content:
                  Please see :set overlap, :set truncate, :set autowrap
                  options.
                  You can also type \n when entering strings and sc-im will increase
-                 row height accordangly.
+                 row height accordingly. In xlsx files it is a line break.
 
      <TAB>       Return to Edit mode from Insert mode.
      <LEFT>, <RIGHT>
@@ -1066,6 +1067,8 @@ Commands for handling cell content:
     :autofit {column}
     :autofit {column}:{column}
                 Auto-resize the column or column range to fit their contents.
+                If there are texts with \n, the height of their rows is
+                increased to show all the lines.
 
     :autofit    Auto-resize the columns covered by the selected cell or range.
 
@@ -1528,6 +1531,7 @@ Commands for handling cell content:
 
     'truncate' [default off]
     If cell content exceedes column width it gets replaced by asterisks '*'.
+    The same if the height of the row is not enough to show all its lines.
     If truncate is set, the content is cut off at the end of the cell.
 
     'autowrap' [default off]

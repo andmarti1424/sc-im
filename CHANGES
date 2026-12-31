@@ -19,6 +19,11 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/31/2026:
+            aa and :autofit take into account the lines of a text (\n), for the width and for the height of the row. Issue #848.
+            Increase the height of the row when a text with \n is entered.
+            Line breaks of xlsx files are read as \n, and exported as line breaks.
+            Fix buffer overflow when exporting rows with several lines to txt and markdown.
+
             Keep the colors that a sheet has (color, define_color and redefine_color) when it is saved. Issue #835.
 
             Fix formulas that use other sheets when exporting to xlsx and reading xlsx files, with xlsx_readformulas.

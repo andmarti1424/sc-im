@@ -129,4 +129,6 @@ void mark_ent_as_deleted(struct ent * p, int del);
 int calc_mobile_rows(struct sheet * sh, int *);
 int calc_mobile_cols(struct sheet * sh, int *);
 
+int count_text_lines(const char * text);
+void grow_row(struct sheet * sh, int row, int lines);
 void pad_and_align (char * str_value, char * numeric_value, int col_width, int align, int padding, wchar_t * str_out, int rowfmt);

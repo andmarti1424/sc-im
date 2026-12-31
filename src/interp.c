@@ -1916,6 +1916,7 @@ void slet(struct roman * roman, struct sheet * sh, struct ent * v, struct enode 
     if (v->row == sh->currow && v->col == sh->curcol) cellassign = 1;
     exprerr = 0;
     int errors = error_count;
+    int lines = 1;
     // if not rejected here, it would depend on the value of other cells, that might not be loaded yet
     int is_mixed = text_formula_returns(se) == (RETURNS_TEXT | RETURNS_NUMBER);
 
@@ -1976,6 +1977,7 @@ void slet(struct roman * roman, struct sheet * sh, struct ent * v, struct enode 
         }
         label(v, p, flushdir);
 
+        if (p) lines = count_text_lines(p);
         if (p) scxfree(p);
         p = NULL;
         efree(se);
@@ -1989,6 +1991,7 @@ void slet(struct roman * roman, struct sheet * sh, struct ent * v, struct enode 
             v->flags |= ( is_changed | is_valid );
         }
     } else {
+        if (p) lines = count_text_lines(p);
         if (p) free(p);                     // This prevents leaks in string formulas - missing in old sc
         p = NULL;
 
@@ -2017,11 +2020,14 @@ void slet(struct roman * roman, struct sheet * sh, struct ent * v, struct enode 
         else
             v->flags &= ~is_label;
     }
+    // show all the lines of the text. a sheet has the height of its rows
+    if (! roman->loading) grow_row(sh, v->row, lines);
     roman->modflg++;
     if (( v->trigger  ) && ((v->trigger->flag & TRG_WRITE) == TRG_WRITE)) do_trigger(v,TRG_WRITE);
 
 #ifdef UNDO
     if (! roman->loading) {
+        add_undo_row_format(v->row, 'A', sh->row_format[v->row]);
         // here we also save in undostruct, all the ents that depends on the deleted ones (after change)
         copy_to_undostruct(sh, v->row, v->col, v->row, v->col, UNDO_ADD, HANDLE_DEPS, NULL);
         if (deps != NULL) {
