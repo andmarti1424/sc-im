@@ -131,7 +131,7 @@ void exit_visualmode() {
     struct roman * roman = session->cur_doc;
     moving = FALSE;
     visual_submode = '0';
-    r->selected = 0;
+    unselect_ranges(); // also the one of a mark that was set in this mode (issue 798)
     roman->cur_sh->currow = r->startup_row;
     roman->cur_sh->curcol = r->startup_col;
     del_ranges_by_mark('\t');

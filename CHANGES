@@ -24,6 +24,10 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/31/2026:
+            A range is not selected anymore after setting a mark in VISUAL mode (issue 798)
+            Ctrl-y does not suspend sc-im in macOS and BSD (issue 768)
+            Added test60 and test61.
+
             Fix sheets of xlsx files that were not loaded, or had the content of other sheet, if sheets were deleted or moved
             Sheets of xlsx files that are only a chart are skipped
             xlsx files without styles.xml can be opened

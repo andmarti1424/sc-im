@@ -82,6 +82,8 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include <signal.h>  
+#include <termios.h>
+#include <unistd.h>  // for isatty
 
 #include "main.h"
 #include "macros.h"
@@ -115,6 +117,25 @@ SCREEN * sstdout;
 /* for the "show_cursor" option */
 int status_line_empty;
 int curwinrow, curwincol;
+
+/**
+ * \brief Turn off the extended functions of the terminal, so sc-im receives those keys
+ *
+ * \details cbreak() does not do it. In macOS and BSD Ctrl-y suspends the program
+ * when it is read (issue 768), and Ctrl-v and Ctrl-o are also used by the terminal.
+ * Ctrl-z and Ctrl-c do not change. endwin() restores the original modes.
+ *
+ * \return none
+ */
+
+static void ui_disable_extended_keys(void) {
+    struct termios t;
+    // stdin could be a pipe
+    int fd = isatty(STDIN_FILENO) ? STDIN_FILENO : STDOUT_FILENO;
+    if (tcgetattr(fd, &t) != 0) return;
+    t.c_lflag &= ~IEXTEN;
+    if (tcsetattr(fd, TCSANOW, &t) == 0) def_prog_mode(); // ncurses has to know it, to set it again after a command
+}
 
 /**
  * \brief Called to start UI
@@ -171,6 +192,7 @@ void ui_start_screen() {
     if ((char *) getenv ("ESCDELAY") == NULL) set_escdelay(ESC_DELAY);
     #endif
     cbreak();
+    ui_disable_extended_keys();
     keypad(input_pad, 1);
 }
 
