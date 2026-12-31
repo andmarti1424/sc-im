@@ -24,6 +24,9 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/31/2026:
+            Marks with capital letters are saved in the file, and MARK takes them as different from the ones with lower case
+            Added test68.
+
             Formulas that have an error when they are entered, like =A0/B9 if B9 is empty, are kept in the cell. They were lost
             Circular references are also found if one of the cells has other error
             Added test67.

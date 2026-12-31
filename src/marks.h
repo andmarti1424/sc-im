@@ -57,9 +57,6 @@ struct mark {
 };
 typedef struct mark mark;
 
-// mark that corresponds to a column, as it is read from a file: A is a, and Z is z. -1 if there is not one
-#define COL_TO_MARK(col) ((col) >= 0 && (col) <= 'z' - 'a' ? (col) + 'a' : -1)
-
 void create_mark_array();
 void free_marks_array();
 void set_cell_mark(int c, struct sheet * sh, int row, int col);

@@ -112,6 +112,7 @@ int yylex() {
     static int isfunc = 0;
     static bool isgoto = 0;
     static bool colstate = 0;
+    static bool markstate = 0; // the next column is the letter of a mark
     static int dateflag;
     static char *tokenst = NULL;
     static int tokenl;
@@ -126,7 +127,7 @@ int yylex() {
     // new line: forget what was left if the previous one had an error
     if (linelim == 0) {
         isfunc = dateflag = 0;
-        isgoto = colstate = 0;
+        isgoto = colstate = markstate = 0;
         tokenst = NULL;
     }
 
@@ -161,7 +162,11 @@ int yylex() {
         if (!isdigit(*tokenst) && tokenl && tokenl <= 2 && (colstate ||
             (isdigit(*(la-1)) && !(isalpha(*la) || (*la == '_'))))) {
             ret = COL;
-            yylval.ival = atocol(tokenst, tokenl);
+            if (markstate) // A and a are different marks. -1 if it is not a mark
+                yylval.ival = tokenl == 1 ? *tokenst : -1;
+            else
+                yylval.ival = atocol(tokenst, tokenl);
+            markstate = 0;
         } else {
             while (isalpha(*p) || (*p == '_') || isdigit(*p)) {
                 p++;
@@ -178,6 +183,7 @@ int yylex() {
                         if (i >= tokenl && tblp->key[i] == '\0') {
                             ret = tblp->val;
                             colstate = (ret <= S_FORMAT);
+                            markstate = (ret == S_MARK && ! linelim);
                             if (isgoto) {
                                 isfunc = isgoto = 0;
                                 if (ret != K_ERROR && ret != K_INVALID)

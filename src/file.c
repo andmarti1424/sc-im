@@ -748,8 +748,9 @@ void write_marks(FILE * f) {
     int i;
     struct mark * m;
 
-    for ( i='a'; i<='z'; i++ ) {
-        m = get_mark((char) i);
+    for ( i='A'; i<='z'; i++ ) {
+        if (i > 'Z' && i < 'a') continue;
+        m = get_mark(i);
 
         // m->rng should never be NULL if both m->col and m->row are -1 !!
         if ( m->row == -1 && m->col == -1) {

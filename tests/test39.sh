@@ -124,7 +124,7 @@ test_keys() {
 SAME='1.00,10.00\n2.00,20.00\n3.00,30.00'
 # valid marks
 test_keys "ma G 'a =9\n"                '9.00,10.00\n2.00,20.00\n3.00,30.00'  'mark a "ONE" A0'
-test_keys "mA j m1 G 'A =9\n '1 =8\n"   '9.00,10.00\n8.00,20.00\n3.00,30.00'
+test_keys "mA j m1 G 'A =9\n '1 =8\n"   '9.00,10.00\n8.00,20.00\n3.00,30.00'  'mark A "ONE" A0'
 test_keys "ma l j ca"                   '1.00,10.00\n2.00,1.00\n3.00,30.00'   'mark a "ONE" A0'
 test_keys "v j ma gg0l ca"              '1.00,1.00\n2.00,2.00\n3.00,30.00'    'mark a "ONE" A0 A1'
 test_keys "ma j l mb Rab x"             '\n\n3.00,30.00'                      'mark a "ONE" A0\nmark b "ONE" B1'

@@ -65,3 +65,4 @@ test64: paste empty cells, and rows and columns that begin with empty cells. (ne
 test65: paste rows and columns in other sheet. (needs python3)
 test66: values after the commands of a script, functions that use cells with errors, strtonum and copy to the clipboard with tabs
 test67: formulas that have an error when they are entered. (needs python3)
+test68: marks with capital letters. (needs python3)
