@@ -88,7 +88,7 @@ sc-im is based on [sc](https://en.wikipedia.org/wiki/Sc_(spreadsheet_calculator)
   - `tmux` / `xclip` / `pbpaste` (for clipboard copy/paste)
   - `gnuplot` (for plots)
   - `libxls` (for xls support)
-  - `xlsxwriter` (for xlsx export support)
+  - `xlsxwriter` (for xlsx export support). In Ubuntu 26.04 `libminizip-dev` is needed too, or `pkg-config` does not find it
   - `libxml-2.0` and `libzip` (for xlsx/ods import support)
   - `lua` (for Lua scripting)
   - threads support (in case you want to test this in Minix, just disable autobackup and HAVE_PTHREAD)

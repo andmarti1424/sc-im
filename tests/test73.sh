@@ -70,6 +70,8 @@ z.close()' "$@"
 F=${NAME}_out.xlsx
 rm -f ${NAME}_out*
 
+FEATURES=$(../src/sc-im --version 2>&1)
+if grep -q '^-DXLSX_EXPORT$' <<< "$FEATURES"; then
 ### export. The rows of Excel begin with 1, and the ones of sc-im with 0.
 ### The name of the sheet goes between quotes if it has something that is not a letter, or if it could be other thing.
 ### A quote in the name is written twice. The second end of a range has not the name.
@@ -99,11 +101,13 @@ VALUES='6\n14\n30\n40\n50\n60\n70\n80\n35\n35\n12\n6\n11\n12\n20\n-8'
 FORMULAS='{"ONE"}!A0+1\n{"My sheet"}!B1*2\n{"it'"'"'s"}!A0\n{"2020"}!A0\n{"AB12"}!A0\n{"a-b"}!A0\n{"RC"}!A0\n{"Año"}!A0'
 FORMULAS="$FORMULAS"'\n{"ONE"}!$A$1+{"ONE"}!$A2+{"ONE"}!A$0\n@sum({"ONE"}!A0:{"ONE"}!A2)\n@max({"My sheet"}!A0:{"My sheet"}!C5)+{"ONE"}!A0\n{"Last"}!A0*2'
 CMD="$(echo -e 'MOVETOSHEET "Two"\n'"$ALL")"
+if grep -q '^-DXLSX$' <<< "$FEATURES"; then
 assert 'run "$F --xlsx_readformulas" "$CMD"'                "$VALUES\n$FORMULAS"
 check_vallog
 # they are formulas: they are recalculated
 assert "run '$F --xlsx_readformulas' \$'MOVETOSHEET \"ONE\"\nLET A0=6\nMOVETOSHEET \"Last\"\nLET A0=4\nMOVETOSHEET \"Two\"\nRECALC\nGETNUM A0\nGETNUM A9\nGETNUM A11\nMOVETOSHEET \"ONE\"\nGETNUM B0'" '7\n36\n8\n5'
 check_vallog
+fi
 rm -f $F
 
 ### the sheets do not change when they are exported
@@ -147,7 +151,9 @@ rm -f ${NAME}_vallog
 echo -e "newsheet \"${LONG:1}\"\nlet A0 = 1\nnewsheet \"b\"\nlet A0 = {\"${LONG:1}\"}!A0" > ${NAME}_out.sc
 assert "run '${NAME}_out.sc --xlsx_readformulas --export_xlsx=$F' ''; formulas $F b" "A1 =${LONG:1}!A1 1"
 check_vallog
+else echo "$NAME: xlsx export not compiled in. Skipped."; fi
 
+if grep -q '^-DXLSX$' <<< "$FEATURES"; then
 ### read files of other programs, with the results or without them
 for R in 1 ""; do
     V() { [ -z "$R" ] || echo "$1"; }
@@ -166,6 +172,7 @@ xlsx $F 'ONE|A1||5' 'ONE|A2||10' 'Two|A1|{"ONE"}!A1+1|11' 'Two|A2|sum({"ONE"}!$A
 CMD="$(echo -e 'MOVETOSHEET "Two"\nGETNUM A0:A3\nGETEXP A0:A3')"
 assert 'run "$F --xlsx_readformulas" "$CMD"'                '11\n15\n22\n3\n{"ONE"}!A1+1\n@sum({"ONE"}!$A$0:{"ONE"}!A1)\n{"Two"}!A0*2\n{"Last"}!A0'
 check_vallog
+else echo "$NAME: xlsx import not compiled in. Skipped."; fi
 rm -f ${NAME}_out*
 
 assert_end ${NAME}
