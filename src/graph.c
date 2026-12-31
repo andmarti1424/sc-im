@@ -144,6 +144,9 @@ static unsigned int graph_changes = 0;
 // incremented each time an edge is added: a formula could use other cells when it is evaluated again
 static unsigned int edges_added = 0;
 
+// number of the current walk, never 0. see markAllVerticesNotVisited
+static unsigned int current_walk = 1;
+
 // last value given to edges_id. see range_in_graph
 static unsigned int last_edges_id = 0;
 
@@ -397,14 +400,17 @@ void GraphAddEdge(vertexT * from, vertexT * to) {
 
 
 /**
- * \brief Iterate through all vertices and set visited to false
- *
- * Iterate through all vertices and set visited to false
- * evalvisited
- *
+ * \brief Start a new walk: no vertex is visited yet
+ * \details Clearing "visited" in all the vertices would take most of the time if just a few of them are visited later.
+ * So visited has the number of the last walk that went through the vertex: the ones of previous walks do not count.
+ * \param[in] eval_visited 1 to clear eval_visited in all the vertices instead. it is used when evaluating all of them
  * \return none
  */
 void markAllVerticesNotVisited (int eval_visited) {
+   if (! eval_visited && ++current_walk != 0) return;
+
+   // the number of the walk went back to 0, which is the one of a new vertex
+   if (! eval_visited) current_walk = 1;
    vertexT * temp = graph->vertices;
    while (temp != NULL) {
       if (eval_visited) temp->eval_visited = 0;
@@ -435,7 +441,7 @@ void print_vertexs() {
    strcpy(msg, "Content of graph:\n");
 
    while (temp != NULL) {
-      sprintf(det + strlen(det), "sheet:{%s} vertex: %d %d vis:%d eval_vis:%d\n", temp->sheet->name, temp->ent->row, temp->ent->col, temp->visited, temp->eval_visited);
+      sprintf(det + strlen(det), "sheet:{%s} vertex: %d %d vis:%d eval_vis:%d\n", temp->sheet->name, temp->ent->row, temp->ent->col, temp->visited == current_walk, temp->eval_visited);
       etemp = temp->edges;
 
       /* check not overflow msg size. if so, just realloc. */
@@ -657,7 +663,7 @@ int All_vertexs_of_edges_visited(struct edgeTag * e, int eval_visited) {
     while (edges != NULL) {
         //sc_debug("1 r:%d c:%d visited:%d", edges->connectsTo->ent->row, edges->connectsTo->ent->col, edges->connectsTo->eval_visited);
         if (eval_visited && ! edges->connectsTo->eval_visited) return 0;
-        else if (!eval_visited && ! edges->connectsTo->visited) return 0;
+        else if (!eval_visited && edges->connectsTo->visited != current_walk) return 0;
         edges = edges->next;
     }
     return 1;
@@ -667,12 +673,12 @@ int All_vertexs_of_edges_visited(struct edgeTag * e, int eval_visited) {
 /**
  * \brief Add to deps a vertex and everything that depends on it, dependents first
  * \details A cell is added after all the ones that use it. So going through deps from the last one to the
- * first one, each cell comes after the ones it needs. "visited" has to be cleared before the first call.
+ * first one, each cell comes after the ones it needs. markAllVerticesNotVisited has to be called before the first call.
  * \return none
  */
 static void collect_dependents(vertexT * v) {
-   if (v->visited) return;
-   v->visited = 1;
+   if (v->visited == current_walk) return;
+   v->visited = current_walk;
 
    struct edgeTag * edges;
    for (edges = v->back_edges; edges != NULL; edges = edges->next)
@@ -699,8 +705,8 @@ static void collect_dependents(vertexT * v) {
 void ents_that_depends_on(struct sheet * sh, struct ent * ent) {
    if (graph == NULL) return;
    vertexT * v = getVertex(graph, sh, ent, 0);
-   if (v == NULL || v->visited) return;
-   v->visited = 1;
+   if (v == NULL || v->visited == current_walk) return;
+   v->visited = current_walk;
 
    int first = dep_size, last;
    struct edgeTag * edges;
@@ -733,11 +739,11 @@ void ents_that_depends_on(struct sheet * sh, struct ent * ent) {
 int GraphIsReachable(vertexT * src, vertexT * dest, int back_dep) {
    if (src == dest) {
        return 1;
-   } else if (src->visited) {
+   } else if (src->visited == current_walk) {
        return 0;
    } else {
        // visit all edges of vertexT * src
-       src->visited = 1;
+       src->visited = current_walk;
 
        edgeT * tempe;
        if ( ! back_dep )

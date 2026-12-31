@@ -52,7 +52,7 @@
 typedef struct vertexTag {
     struct ent * ent;
     struct sheet * sheet;
-    int visited;
+    unsigned int visited; // number of the last walk that went through it. see markAllVerticesNotVisited
     int eval_visited; // just to not to collide with previous. its used in EvalBottomUp.
     int pending;      // number of edges that were not evaluated yet. its used in EvalBottomUp.
     int waiting;      // set if it is going to be evaluated. its used in eval_collected.
