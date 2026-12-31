@@ -56,3 +56,4 @@ test55: import and export of csv: double quotes, long texts, spaces, and texts t
 test56: only stdout is used to draw the screen, and it is drawn again after a plot, a command, an editor or an error of Lua. (needs python3)
 test57: files are not overwritten with other format: xls, txt, and files that could not be opened. (needs python3)
 test58: import of xlsx files written by other programs: dates, errors, texts, and cells without position. (needs python3)
+test59: import of xlsx files: the file of each sheet is taken from the relations of the workbook, and styles.xml is optional. (needs python3)

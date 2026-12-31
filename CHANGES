@@ -23,6 +23,13 @@ this could allow future use of registers to copy to and paste from.
 
 *********
 v0.8.7
+12/31/2026:
+            Fix sheets of xlsx files that were not loaded, or had the content of other sheet, if sheets were deleted or moved
+            Sheets of xlsx files that are only a chart are skipped
+            xlsx files without styles.xml can be opened
+            Fix crash and memory leaks with xlsx files that are damaged
+            Added test59.
+
 12/30/2026:
             Fix crash when opening xlsx files with cells that do not have their position (issue 928)
             Dates and times of xlsx files are imported with any format, as the ones written by pandas (yyyy-mm-dd)

@@ -73,7 +73,7 @@ else: os.kill(pid, 9)' "$2" "$3" "$4" $(eval echo $VALGRIND_CMD) ../src/sc-im $1
 # $4 commands to save and quit
 test_wq() {
     printf -- "$2" > "$1"
-    assert "keys $1 '' '\\\\hi\n ${4-:wq\n} :q!\n' ''; cat $1" "${3-$2}"
+    assert "keys $1 \$'\x1b' '\\\\hi\n ${4-:wq\n} :q!\n' ''; cat $1" "${3-$2}"
     check_vallog curses
     rm -f "$1"
 }

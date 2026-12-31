@@ -52,6 +52,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <errno.h>
+#include <limits.h>  // for INT_MAX
 #include <ctype.h>   // for isdigit
 #include <stdlib.h>  // for atoi
 #include <math.h>    // for floor, rint
@@ -422,22 +423,105 @@ void get_sheet_data(xmlDocPtr doc, xmlDocPtr doc_strings, xmlDocPtr doc_styles) 
 
 
 /**
- * \brief TODO Document open_xlsx()
+ * \brief Import all the sheets of a xlsx file
  *
  * \param[in] fname
- * \param[in] encoding
+ * \param[in] encoding not used
  *
- * \return none
+ * \return 0 on success. -1 on error
  */
 
+/**
+ * \brief Read and parse a xml file of the zip
+ *
+ * \param[in] za
+ * \param[in] name
+ * \param[in] required show an error if the file cannot be read
+ *
+ * \return DOM of the file, that has to be freed. NULL if it cannot be read
+ */
+
+static xmlDoc * read_xlsx_xml(struct zip * za, const char * name, int required) {
+    struct zip_stat sb;
+    struct zip_file * zf = zip_fopen(za, name, ZIP_FL_UNCHANGED);
+    if (zf == NULL || zip_stat(za, name, ZIP_FL_UNCHANGED, &sb) != 0) {
+        if (required) sc_error("cannot open %s file.", name);
+        if (zf != NULL) zip_fclose(zf);
+        return NULL;
+    }
+
+    xmlDoc * doc = NULL;
+    char * content = sb.size > INT_MAX ? NULL : (char *) malloc(sb.size + 1);
+    zip_int64_t len = content == NULL ? -1 : zip_fread(zf, content, sb.size);
+    zip_fclose(zf);
+    if (len < 0) {
+        sc_error("cannot read file %s.", name);
+    } else {
+        if (len > 0) doc = xmlReadMemory(content, len, name, NULL, XML_PARSE_NOBLANKS | XML_PARSE_NOERROR | XML_PARSE_NOWARNING);
+        if (doc != NULL && xmlDocGetRootElement(doc) == NULL) {
+            xmlFreeDoc(doc);
+            doc = NULL;
+        }
+        if (doc == NULL && required) sc_error("cannot parse %s file.", name);
+    }
+    free(content);
+    return doc;
+}
+
+
+/**
+ * \brief Get the name of the file that has the content of a sheet
+ *
+ * \details It is in the relations of the workbook. sheetId is not the number
+ * of the file: they differ if sheets were deleted or moved. It is only used
+ * if the sheet has no relation.
+ *
+ * \param[in] doc_rels DOM of the relations of the workbook. it could be NULL
+ * \param[in] sheet node of the sheet in the workbook
+ * \param[out] out
+ * \param[in] size size of out
+ *
+ * \return 0 if it is not a sheet with cells, as the ones that are only a chart. 1 otherwise
+ */
+
+static int get_xlsx_sheet_filename(xmlDocPtr doc_rels, xmlNode * sheet, char * out, size_t size) {
+    int is_worksheet = 1;
+    char * sheet_id = (char *) xmlGetProp(sheet, (xmlChar *) "sheetId");
+    char * rel_id = (char *) xmlGetProp(sheet, (xmlChar *) "id"); // r:id
+    xmlNode * rel = doc_rels == NULL || rel_id == NULL ? NULL : find_node(xmlDocGetRootElement(doc_rels)->children, "Relationship");
+
+    out[0] = '\0';
+    for (; rel != NULL; rel = find_node(rel->next, "Relationship")) {
+        char * id = (char *) xmlGetProp(rel, (xmlChar *) "Id");
+        int found = id != NULL && ! strcmp(id, rel_id);
+        xmlFree(id);
+        if (! found) continue;
+
+        char * type = (char *) xmlGetProp(rel, (xmlChar *) "Type");
+        char * target = (char *) xmlGetProp(rel, (xmlChar *) "Target");
+        char * last = type == NULL ? NULL : strrchr(type, '/');
+        if (last != NULL && strcmp(last, "/worksheet")) is_worksheet = 0;
+        // the target is relative to the directory of the workbook, or absolute
+        if (target != NULL && target[0] == '/') snprintf(out, size, "%s", target + 1);
+        else if (target != NULL) snprintf(out, size, "xl/%s", target);
+        xmlFree(type);
+        xmlFree(target);
+        break;
+    }
+
+    if (out[0] == '\0') snprintf(out, size, "xl/worksheets/sheet%s.xml", sheet_id == NULL ? "" : sheet_id);
+    xmlFree(sheet_id);
+    xmlFree(rel_id);
+    return is_worksheet;
+}
+
+
+
 int open_xlsx(char * fname, char * encoding) {
-    //struct roman * roman = session->cur_doc;
-    //struct sheet * sh = roman->cur_sh;
     struct zip * za;
-    struct zip_file * zf;
-    struct zip_stat sb_sheet, sb_strings, sb_styles, sh_strings;
     int err;
-    int len;
+    int res = 0;
+    int sheets = 0;
 
     // open zip file
     if ((za = zip_open(fname, 0, &err)) == NULL) {
@@ -448,168 +532,69 @@ int open_xlsx(char * fname, char * encoding) {
         return -1;
     }
 
+    // this initialize the library and check potential ABI mismatches
+    // between the version it was compiled for and the actual shared
+    // library used.
+    LIBXML_TEST_VERSION
 
-    // open xl/sharedStrings.xml
-    char * name = "xl/sharedStrings.xml";
-    zf = zip_fopen(za, name, ZIP_FL_UNCHANGED);
-    char * strings = NULL;
-    if (zf) {
-        // some files may not have strings
-        zip_stat(za, name, ZIP_FL_UNCHANGED, &sb_strings);
-        strings = (char *) malloc(sb_strings.size);
-        len = zip_fread(zf, strings, sb_strings.size);
-        if (len < 0) {
-            sc_error("cannot read file %s.\n", name);
-            free(strings);
-            return -1;
-        }
-        zip_fclose(zf);
-    }
-
-    // open xl/styles.xml
-    name = "xl/styles.xml";
-    zf = zip_fopen(za, name, ZIP_FL_UNCHANGED);
-    if ( ! zf ) {
-        sc_error("cannot open %s file.", name);
-        if (strings != NULL) free(strings);
+    // xml file with sheet names
+    xmlDoc * doc_workbook = read_xlsx_xml(za, "xl/workbook.xml", 1);
+    if (doc_workbook == NULL) {
+        xmlCleanupParser();
+        zip_discard(za);
         return -1;
     }
-    zip_stat(za, name, ZIP_FL_UNCHANGED, &sb_styles);
-    char * styles = NULL;
-    styles = (char *) malloc(sb_styles.size);
-    len = zip_fread(zf, styles, sb_styles.size);
-    if (len < 0) {
-        sc_error("cannot read file %s.", name);
-        if (strings != NULL) free(strings);
-        free(styles);
-        return -1;
-    }
-    zip_fclose(zf);
 
-    //open xml file with sheet names
-    name = "xl/workbook.xml";
-    zf = zip_fopen(za, name, ZIP_FL_UNCHANGED);
-    if ( zf ) {
-        zip_stat(za, name, ZIP_FL_UNCHANGED, &sh_strings);
-        char * wb_strings = (char *) malloc(sh_strings.size);
-        len = zip_fread(zf, wb_strings, sh_strings.size);
-        if (len < 0) {
-            sc_error("cannot read file %s.", name);
-            if (strings != NULL) free(strings);
-            if (styles != NULL) free(styles);
-            free(wb_strings);
-            return -1;
-        }
-        zip_fclose(zf);
+    // some files may not have these ones
+    xmlDoc * doc_rels = read_xlsx_xml(za, "xl/_rels/workbook.xml.rels", 0);
+    xmlDoc * doc_strings = read_xlsx_xml(za, "xl/sharedStrings.xml", 0);
+    xmlDoc * doc_styles = read_xlsx_xml(za, "xl/styles.xml", 0);
 
-        // search workbook xml for sheet names
-        xmlDoc * sheet_search = xmlReadMemory(wb_strings, sh_strings.size, "noname.xml", NULL, XML_PARSE_NOBLANKS);
-        xmlNode * cur_node = xmlDocGetRootElement(sheet_search)->xmlChildrenNode;
-        while (cur_node != NULL && strcmp((char *) cur_node->name,"sheets"))
-            cur_node = cur_node->next;
-        cur_node = cur_node->xmlChildrenNode;
-
-        char * sheet_name = NULL;
-        char * sheet_id = NULL;
+    // here traverse for the sheets
+    xmlNode * node = find_node(xmlDocGetRootElement(doc_workbook)->children, "sheets");
+    if (node != NULL) node = find_node(node->children, "sheet");
+    for (; node != NULL; node = find_node(node->next, "sheet")) {
         wchar_t cline [BUFFERSIZE];
         char sheet_filename [BUFFERSIZE];
-        // here traverse for the sheets
-        while (cur_node != NULL) {
-            sheet_name = (char *) xmlGetProp(cur_node, (xmlChar *) "name");
 
-            swprintf(cline, BUFFERSIZE, L"newsheet \"%s\"", sheet_name);
-            send_to_interp(cline);
+        if (! get_xlsx_sheet_filename(doc_rels, node, sheet_filename, sizeof(sheet_filename))) continue;
+        sheets++;
 
-            sheet_id = (char *) xmlGetProp(cur_node, (xmlChar *) "sheetId");
-
-            snprintf(sheet_filename, BUFFERSIZE, "xl/worksheets/sheet%s.xml", sheet_id);
-
-            // open the sheet and load it
-            //sheet_filename = name = "xl/worksheets/sheet1.xml";
-            //open each xml sheet file and parse it
-            zf = zip_fopen(za, sheet_filename, ZIP_FL_UNCHANGED);
-            if ( ! zf ) {
-                sc_error("cannot open %s file.", sheet_filename);
-                if (strings != NULL) free(strings);
-                if (styles != NULL) free(styles);
-                return -1;
-            }
-            zip_stat(za, sheet_filename, ZIP_FL_UNCHANGED, &sb_sheet);
-            char * sheet = NULL;
-            sheet = (char *) malloc(sb_sheet.size);
-            len = zip_fread(zf, sheet, sb_sheet.size);
-            if (len < 0) {
-                sc_error("cannot read file %s.", sheet_filename);
-                if (strings != NULL) free(strings);
-                if (styles != NULL) free(styles);
-                if (sheet != NULL) free(sheet);
-                return -1;
-            }
-            zip_fclose(zf);
-
-            // XML parse for the sheet file
-            xmlDoc * doc = NULL;
-            xmlDoc * doc_strings = NULL;
-            xmlDoc * doc_styles = NULL;
-
-            // this initialize the library and check potential ABI mismatches
-            // between the version it was compiled for and the actual shared
-            // library used.
-            LIBXML_TEST_VERSION
-
-            // parse the file and get the DOM
-            if (strings != NULL) // some files may not have strings
-                doc_strings = xmlReadMemory(strings, sb_strings.size, "noname.xml", NULL, XML_PARSE_NOBLANKS);
-            doc_styles = xmlReadMemory(styles, sb_styles.size, "noname.xml", NULL, XML_PARSE_NOBLANKS);
-            doc = xmlReadMemory(sheet, sb_sheet.size, "noname.xml", NULL, XML_PARSE_NOBLANKS);
-
-            if (doc == NULL) {
-                sc_error("error: could not parse file");
-                if (strings != NULL) free(strings);
-                if (styles != NULL) free(styles);
-                if (sheet != NULL) free(sheet);
-                return -1;
-            }
-
-            get_sheet_data(doc, doc_strings, doc_styles);
-
-            // free the document
-            xmlFreeDoc(doc);
-            xmlFreeDoc(doc_strings);
-            xmlFreeDoc(doc_styles);
-
-            // now free and iterate to other sheet
-            xmlFree(sheet_name);
-            sheet_name = NULL;
-            xmlFree(sheet_id);
-            sheet_id = NULL;
-            if (sheet != NULL) free(sheet);
-
-            struct roman * roman = session->cur_doc;
-            struct sheet * sh = roman->cur_sh;
-            auto_fit(sh, 0, sh->maxcols, DEFWIDTH);
-            deleterow(sh, sh->currow, 1);
-
-            cur_node = cur_node->next;
+        xmlDoc * doc = read_xlsx_xml(za, sheet_filename, 1);
+        if (doc == NULL) {
+            res = -1;
+            break;
         }
-        xmlFreeDoc(sheet_search);
-        if (wb_strings != NULL) free(wb_strings);
+
+        char * sheet_name = (char *) xmlGetProp(node, (xmlChar *) "name");
+        swprintf(cline, BUFFERSIZE, L"newsheet \"%s\"", sheet_name == NULL ? "" : sheet_name);
+        send_to_interp(cline);
+        xmlFree(sheet_name);
+
+        get_sheet_data(doc, doc_strings, doc_styles);
+        xmlFreeDoc(doc);
+
+        struct roman * roman = session->cur_doc;
+        struct sheet * sh = roman->cur_sh;
+        auto_fit(sh, 0, sh->maxcols, DEFWIDTH);
+        deleterow(sh, sh->currow, 1);
     }
+    if (sheets == 0) {
+        sc_error("xl/workbook.xml has no sheets with cells.");
+        res = -1;
+    }
+
+    xmlFreeDoc(doc_workbook);
+    xmlFreeDoc(doc_rels);
+    xmlFreeDoc(doc_strings);
+    xmlFreeDoc(doc_styles);
 
     // Free the global variables that may have been allocated by the parser
     xmlCleanupParser();
 
-    // free both styles and strings variables
-    if (strings != NULL) free(strings);
-    if (styles != NULL) free(styles);
-
-    // close zip file
-    if (zip_close(za) == -1) {
-        sc_error("cannot close zip archive `%s'", fname);
-        return -1;
-    }
-
-    return 0;
+    // the file was only read
+    zip_discard(za);
+    return res;
 }
 #endif
 
