@@ -24,6 +24,9 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/31/2026:
+            Faster update of the cells that depend on the one that changes, in sheets with many formulas
+            Added test71.
+
             external_functions is not saved in the sheets, as it has to be set in scimrc
             Added test70.
 
