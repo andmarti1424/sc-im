@@ -10,6 +10,11 @@ NAME=test49
 VALGRIND_CMD='valgrind -v --log-file=${NAME}_vallog --tool=memcheck --track-origins=yes --leak-check=full --show-leak-kinds=all --show-reachable=no'
 . assert.sh
 
+# configuration of this test: options
+export XDG_CONFIG_HOME=$PWD/${NAME}_conf
+mkdir -p $XDG_CONFIG_HOME/sc-im
+echo 'set external_functions' > $XDG_CONFIG_HOME/sc-im/scimrc
+
 if [ "$1" == "keep-vallog" ]; then KEEP=$1; fi
 
 # $1 "curses" if the interface was used: ncurses itself has blocks "possibly lost"
@@ -93,7 +98,7 @@ test_eval ${NAME}_in.sc 'RECALC\nGETNUM A0\nGETNUM D0' '6\n7'
 # each command of @ext is run once, no matter the order
 printf '#!/bin/sh\necho x >> %s_count\necho r$1\n' ${NAME} > ${NAME}_ext
 chmod +x ${NAME}_ext
-write_file 'set external_functions\nleftstring A0 = @ext("./'${NAME}'_ext",A1)\nlet A1 = A2\nlet A2 = 4'
+write_file 'leftstring A0 = @ext("./'${NAME}'_ext",A1)\nlet A1 = A2\nlet A2 = 4'
 rm -f ${NAME}_count
 assert "output ${NAME}_in.sc 'GETSTRING A0' | grep -v 'Running external'; grep -c x ${NAME}_count" 'r4\n1'
 check_vallog
@@ -114,4 +119,5 @@ awk 'BEGIN { print "let A0 = @sum(B1:B5000)"; for (i = 1; i <= 5000; i++) printf
 assert "big 'GETNUM A0'" '12507500'
 
 rm -f ${NAME}_in.sc ${NAME}_vallog
+rm -rf ${NAME}_conf
 assert_end ${NAME}

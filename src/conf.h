@@ -50,3 +50,4 @@ char * get_conf_value(const char * key);
 int get_conf_int(const char * key);
 int change_config_parameter(wchar_t * inputline);
 char * get_conf_values(char * salida);
+void set_protected(const char * name, const char * value);

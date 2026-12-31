@@ -10,6 +10,10 @@ NAME=test43
 VALGRIND_CMD='valgrind -v --log-file=${NAME}_vallog --tool=memcheck --track-origins=yes --leak-check=full --show-leak-kinds=all --show-reachable=no'
 . assert.sh
 
+# configuration of this test: Lua scripts
+export XDG_CONFIG_HOME=$PWD/${NAME}_conf
+mkdir -p $XDG_CONFIG_HOME/sc-im/lua
+
 if [ "$1" == "keep-vallog" ]; then KEEP=$1; fi
 
 # $1 "curses" if the interface was used: ncurses itself has blocks "possibly lost"
@@ -34,11 +38,10 @@ if ! ../src/sc-im --version 2>&1 | grep -q '^-DXLUA$'; then
 fi
 
 # scripts are looked for in the lua directory
-if [ -d lua ]; then MADE=0; else mkdir lua; MADE=1; fi
 
 # $1 script. $2 commands. Print the output. the cell shows what the script returns once it is recalculated
 lua() {
-    echo -e "$1" > lua/${NAME}.lua
+    echo -e "$1" > $XDG_CONFIG_HOME/sc-im/lua/${NAME}.lua
     echo -e "RIGHTSTRING E9=@lua(\"${NAME}.lua\", 1)\n$2" > ${NAME}_cmds
     eval $VALGRIND_CMD ../src/sc-im ${NAME}.sc --nocurses --nodebug --quit_afterload < ${NAME}_cmds 2>&1 |
         tr -d '\0' | grep -v '^$\|Interp\|Change: ' | sed 's/.*lua:[0-9]*: //'
@@ -88,6 +91,6 @@ return "x"' 'GETNUM A0'      'a2colrow: nil is not a cell\n1'
 test_lua 'return "A" .. sc.currow() .. " " .. sc.curcol() .. " " .. sc.colrow2a(sc.curcol(), sc.currow())' 'RECALC\nGETSTRING E9' 'A5 3 D5'
 test_lua 'return tostring(string.find(sc.maxrows() .. sc.maxcols(), "^%d+$"))' 'RECALC\nGETSTRING E9' '1'
 
-rm -f lua/${NAME}.lua ${NAME}_cmds
-if [ $MADE == 1 ]; then rmdir lua; fi
+rm -f $XDG_CONFIG_HOME/sc-im/lua/${NAME}.lua ${NAME}_cmds
+rm -rf ${NAME}_conf
 assert_end ${NAME}

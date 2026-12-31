@@ -78,6 +78,21 @@
 extern struct session * session;
 
 /**
+ * \brief Free the trigger of a cell, if any
+ * \param[in] n
+ * \return none
+ */
+void free_trigger(struct ent * n) {
+    if (n->trigger == NULL) return;
+    if (n->trigger->handle != NULL) dlclose(n->trigger->handle);
+    free(n->trigger->file);
+    free(n->trigger->function);
+    free(n->trigger);
+    n->trigger = NULL;
+}
+
+
+/**
  * \brief TODO Document set_trigger()
  *
  * \param[in] r
@@ -122,15 +137,11 @@ void set_trigger(struct sheet * sh, int r, int c, int rf, int cf, char * str) {
         for (j = c; j <= cf; j++) {
             // action
             n = lookat(sh, i, j);
-            if (n->trigger == NULL)
-                n->trigger = (struct trigger *) malloc(sizeof(struct trigger));
-            else {
-                free(n->trigger->file);
-                free(n->trigger->function);
-            }
+                free_trigger(n);
+            n->trigger = (struct trigger *) calloc(1, sizeof(struct trigger));
             n->trigger->file = strdup(get(d,"file"));
             n->trigger->function = strdup(get(d,"function"));
-            int tmp;
+            int tmp = 0;
             if (strcmp(get(d,"mode"), "R") == 0) tmp = TRG_READ;
             if (strcmp(get(d,"mode"), "W") == 0) tmp = TRG_WRITE;
             if (strcmp(get(d,"mode"), "RW")== 0) tmp = TRG_READ | TRG_WRITE;
@@ -142,17 +153,22 @@ void set_trigger(struct sheet * sh, int r, int c, int rf, int cf, char * str) {
                 char buffer[PATHLEN];
                 char buffer1[PATHLEN];
                 tmp |= TRG_C;
-                sprintf(buffer, "module/%s", n->trigger->file);
+                snprintf(buffer, sizeof(buffer), "module/%s", n->trigger->file);
 
                 if (plugin_exists(buffer, strlen(buffer), buffer1))
                     n->trigger->handle = dlopen(buffer1, RTLD_LAZY);
                 if (! n->trigger->handle) {
-                    sc_error("Trigger could not be set: %s", dlerror());
+                    error = dlerror();
+                    sc_error("Trigger could not be set: %s", error != NULL ? error : "module not found");
+                    free_trigger(n);
+                    destroy_dictionary(d);
                     return;
                 }
                 n->trigger->c_function = dlsym(n->trigger->handle, n->trigger->function);
                 if ((error = dlerror()) != NULL)  {
                     sc_error("Trigger could not be set: %s.", error);
+                    free_trigger(n);
+                    destroy_dictionary(d);
                     return;
                 }
             }
@@ -187,15 +203,7 @@ void del_trigger(struct sheet * sh, int r, int c, int rf, int cf ) {
         for (j = c; j <= cf; j++) {
            // action
            n = lookat(sh, i, j);
-           if (n->trigger != NULL ) {
-               if ((n->trigger->flag & TRG_C) == TRG_C) {
-                   dlclose(n->trigger->handle);
-               }
-               free(n->trigger->file);
-               free(n->trigger->function);
-               free(n->trigger);
-               n->trigger = NULL;
-           }
+           free_trigger(n);
         }
     }
     return;

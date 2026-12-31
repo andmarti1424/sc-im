@@ -57,6 +57,7 @@ struct trigger {
 };
 
 void do_trigger(struct ent * p, int rw);
+void free_trigger(struct ent * n);
 void set_trigger(struct sheet * sh, int r, int c, int rf, int cf, char * str);
 void del_trigger(struct sheet * sh, int r, int c, int rf, int cf );
 void do_C_Trigger_cell(struct ent * p, int rw);

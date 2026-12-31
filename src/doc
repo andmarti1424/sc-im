@@ -1090,9 +1090,10 @@ Commands for handling cell content:
                 available for dynamic linking with modules.
 
                 The search path for LUA trigger files is
-                $PWD/lua/ or $HOME/.config/sc-im/lua/ or /usr/local/share/sc-im/lua
+                $HOME/.config/sc-im/lua/ or /usr/local/share/sc-im/lua
                 (in that order) and for C Trigger
-                $HOME/.sc-im/module or /usr/local/share/sc-im/module
+                $HOME/.config/sc-im/module or /usr/local/share/sc-im/module
+                The current directory is not used.
 
 
     :untrigger  Delete Trigger action on cell. Use with care.
@@ -1296,7 +1297,15 @@ Commands for handling cell content:
 ==============================================================================
 &MAPPING&
 
-    Mapping can be done in any sc-im file or in CONFIG_DIR/scimrc file.
+    Mapping can be done in CONFIG_DIR/scimrc file. The ones of a sheet are
+    ignored.
+
+    For security, these commands are ignored too if they are in a .sc file that
+    is opened: EXECUTE, EXPORT, CCOPY, CPASTE, PLOT, FCOPY and QUIT. The same for
+    these options of SET: external_functions, exec_lua,
+    default_copy_to_clipboard_cmd, default_paste_from_clipboard_cmd and
+    default_open_file_under_cursor_cmd. All of them can be used in scimrc, with
+    a pipe, or while using sc-im.
 
     Maps can be added with the :nmap, :imap, :emap, :cmap and :vmap commands and
     removed with the :nunmap, :iunmap, :cunmap and :vunmap commands.
@@ -1489,11 +1498,14 @@ Commands for handling cell content:
 
     'external_functions' [default off]
     Disabled by default, set this variable to enable external functions.  See
-    @ext function below.
+    @ext function below. It can not be set in a sheet, just in scimrc, with
+    :set, or with a pipe.
+    Warning: if it is enabled, any sheet that is opened can run programs with
+    @ext. Do not enable it in scimrc if you open sheets of other people.
 
     'exec_lua' [default on]
     Enabled by default, set this variable to enable the execution of @lua
-    scripts. See @lua function below.
+    scripts. See @lua function below. It can not be set in a sheet.
 
     'overlap' [default off]
     If cell content exceedes column width it gets cut off to fit the column
@@ -1997,8 +2009,9 @@ Commands for handling cell content:
         The return of value of the "luascript" is inserted in the calling
         cell if it is a string.
 
-        The search patch for LUA scripts files is $PWD/lua/
-        $HOME/.sc-im/lua/ or /usr/local/share/sc-im/lua (in that order)
+        The search path for LUA scripts files is $HOME/.config/sc-im/lua/
+        or /usr/local/share/sc-im/lua (in that order). The current
+        directory is not used.
 
         To call a lua script use \" as with any other string function.
         @lua("luascript", 1)
@@ -2153,7 +2166,7 @@ Commands for handling cell content:
         sc.curcol()             - return current column
         sc.currow()             - return current row
 
-        The search patch for LUA scripts files is $PWD/lua or
+        The search path for LUA scripts files is
         $HOME/.config/sc-im/lua/ or /usr/local/share/sc-im/lua (in that order)
         Example can be found in sc-im/examples/lua in source code tree.
 

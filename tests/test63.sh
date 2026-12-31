@@ -11,6 +11,11 @@ NAME=test63
 VALGRIND_CMD='valgrind -v --log-file=${NAME}_vallog --tool=memcheck --track-origins=yes --leak-check=full --show-leak-kinds=all --show-reachable=no'
 . assert.sh
 
+# configuration of this test: options and Lua scripts
+export XDG_CONFIG_HOME=$PWD/${NAME}_conf
+mkdir -p $XDG_CONFIG_HOME/sc-im/lua
+echo 'set default_copy_to_clipboard_cmd="cat <"' > $XDG_CONFIG_HOME/sc-im/scimrc
+
 if [ "$1" == "keep-vallog" ]; then KEEP=$1; fi
 
 # $1 "curses" if the interface was used: ncurses itself has blocks "possibly lost"
@@ -101,11 +106,9 @@ assert 'output $F "$CMD" | grep -v "^Removed formulas"' '+@sum(k)\nx"y\nx"y\n+@s
 check_vallog
 ### Lua scripts get and set the text as it is
 if grep -q '^-DXLUA$' <<< "$(../src/sc-im --version 2>&1)"; then
-    if [ -d lua ]; then MADE=0; else mkdir lua; MADE=1; fi
-    echo 'sc.lsetstr(7, 0, "a\"b"); return string.len(sc.lgetstr(0, 0)) .. sc.lgetstr(0, 1)' > lua/${NAME}.lua
+    echo 'sc.lsetstr(7, 0, "a\"b"); return string.len(sc.lgetstr(0, 0)) .. sc.lgetstr(0, 1)' > $XDG_CONFIG_HOME/sc-im/lua/${NAME}.lua
     test_output $F "LEFTSTRING E0=@lua(\"${NAME}.lua\",0)\nRECALC\nGETSTRING E0\nLET I0=@slen(H0)\nRECALC\nGETNUM I0\nGETSTRING H0" '7"all"\n3\na"b'
-    rm -f lua/${NAME}.lua
-    if [ $MADE == 1 ]; then rmdir lua; fi
+    rm -f $XDG_CONFIG_HOME/sc-im/lua/${NAME}.lua
 fi
 ### with the keyboard. $1 keys $2 expected cell A0, as it is saved
 test_keys() {
@@ -130,4 +133,5 @@ printf 'leftstring A0 = "\\"all\\""\ngoto A0\n' > ${NAME}_in.sc
 test_keys 'E \n'                                            'leftstring A0 = "\\"all\\""'
 rm -f ${NAME}_in.sc ${NAME}_cmds
 
+rm -rf ${NAME}_conf
 assert_end ${NAME}

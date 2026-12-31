@@ -58,6 +58,7 @@
 #include "sc.h"
 #include "conf.h"
 #include "utils/string.h"
+#include "file.h"
 
 
 #include "y.tab.h"
@@ -99,6 +100,36 @@ struct key statres[] = {
 #include "macros.h"
 #include "tui.h"
 #include "range.h"
+
+/**
+ * \brief Commands that a sheet can have
+ * \details A sheet can come from other person, so opening it must not run programs, write files, or change what
+ * a key does. A new command has to be added here if a sheet needs it. The other ones are only accepted from the
+ * user, scimrc, or a pipe.
+ */
+static const int sheet_commands[] = {
+    S_LET, S_LABEL, S_LEFTSTRING, S_RIGHTSTRING, S_LEFTJUSTIFY, S_RIGHTJUSTIFY, S_CENTER, S_FMT, S_DATEFMT, S_FORMAT, S_GETFORMAT,
+    S_HIDE, S_SHOW, S_HIDECOL, S_SHOWCOL, S_HIDEROW, S_SHOWROW, S_DELETECOL, S_DELETEROW, S_VALUEIZEALL, S_SHIFT, S_MARK, S_FILL, S_FREEZE, S_UNFREEZE,
+    S_SORT, S_SUBTOTAL, S_RSUBTOTAL, S_AUTOFIT, S_PAD, S_FILTERON, S_GOTO, S_GOTOB, S_STRTONUM, S_LOCK, S_UNLOCK, S_DEFINE, S_UNDEFINE, S_DETAIL,
+    S_NEWSHEET, S_DELSHEET, S_NEXTSHEET, S_PREVSHEET, S_MOVETOSHEET, S_MOVESHEET, S_RENAMESHEET,
+    S_COLOR, S_CELLCOLOR, S_UNFORMAT, S_REDEFINE_COLOR, S_DEFINE_COLOR, S_TRIGGER, S_UNTRIGGER, S_FSUM, S_SET,
+    S_OFFSCR_SC_COLS, S_OFFSCR_SC_ROWS, S_NB_FROZEN_ROWS, S_NB_FROZEN_COLS, S_NB_FROZEN_SCREENROWS, S_NB_FROZEN_SCREENCOLS,
+    S_EVAL, S_SEVAL, S_ERROR, S_REBUILD_GRAPH, S_PRINT_GRAPH, S_SYNCREFS, S_UNDO, S_REDO, S_RECALC,
+    S_GETNUM, S_GETSTRING, S_GETEXP, S_GETFMT, S_YANKAREA, S_PASTEYANKED,
+};
+
+/**
+ * \brief Check if a sheet can have a command
+ * \param[in] command
+ * \return 1 if so. 0 otherwise
+ */
+static int allowed_in_sheet(int command) {
+    size_t i;
+    for (i = 0; i < sizeof(sheet_commands) / sizeof(sheet_commands[0]); i++)
+        if (sheet_commands[i] == command) return 1;
+    return 0;
+}
+
 
 /**
  * \brief TODO Document yylex()
@@ -182,6 +213,14 @@ int yylex() {
                             i++;
                         if (i >= tokenl && tblp->key[i] == '\0') {
                             ret = tblp->val;
+                            if (sheet_line && ! linelim && ! allowed_in_sheet(ret)) {
+                                // nothing else of the line is read
+                                ignore_in_sheet(tblp->key, 1);
+                                linelim = strlen(line);
+                                isfunc = isgoto = 0;
+                                tokenst = NULL;
+                                return -1;
+                            }
                             colstate = (ret <= S_FORMAT);
                             markstate = (ret == S_MARK && ! linelim);
                             if (isgoto) {

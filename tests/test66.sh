@@ -11,6 +11,11 @@ NAME=test66
 VALGRIND_CMD='valgrind -v --log-file=${NAME}_vallog --tool=memcheck --track-origins=yes --leak-check=full --show-leak-kinds=all --show-reachable=no'
 . assert.sh
 
+# configuration of this test: options
+export XDG_CONFIG_HOME=$PWD/${NAME}_conf
+mkdir -p $XDG_CONFIG_HOME/sc-im
+echo 'set default_copy_to_clipboard_cmd="cat <"' > $XDG_CONFIG_HOME/sc-im/scimrc
+
 if [ "$1" == "keep-vallog" ]; then KEEP=$1; fi
 
 # $1 "curses" if the interface was used: ncurses itself has blocks "possibly lost"
@@ -126,11 +131,12 @@ test_output 'LET B6=A5+1\nstrtonum A5:A5\nGETNUM B6'        '13'
 rm -f $F
 
 ### copy to the clipboard with tabs: there is a tab between the cells, and not after the last one
-echo -e 'set default_copy_to_clipboard_cmd="cat <"\nset copy_to_clipboard_delimited_tab=1\nlet A0 = 1\nleftstring B0 = "x"\nlet C1 = 3' > ${NAME}_in.sc
+echo -e 'set copy_to_clipboard_delimited_tab=1\nlet A0 = 1\nleftstring B0 = "x"\nlet C1 = 3' > ${NAME}_in.sc
 assert "output ${NAME}_in.sc 'CCOPY A0:C1'"                 '1.00\tx\t\n\t\t3.00Content copied to clipboard'
 assert "output ${NAME}_in.sc 'CCOPY A0:B0'"                 '1.00\txContent copied to clipboard'
 assert "output ${NAME}_in.sc 'CCOPY C0:C1'"                 '3.00Content copied to clipboard'
 check_vallog
 rm -f ${NAME}_in.sc
 
+rm -rf ${NAME}_conf
 assert_end ${NAME}

@@ -1689,16 +1689,16 @@ setitem :
     |    K_TRG '=' NUMBER         {  if ($3 == 0) parse_str(user_conf_d, "trigger=0", TRUE);
                                      else         parse_str(user_conf_d, "trigger=1", TRUE); }
     |    K_NOTRG                  {               parse_str(user_conf_d, "trigger=0", TRUE); }
-    |    K_EXTERNAL_FUNCTIONS     {               parse_str(user_conf_d, "external_functions=1", TRUE); }
+    |    K_EXTERNAL_FUNCTIONS     {               set_protected("external_functions", "1"); }
     |    K_EXTERNAL_FUNCTIONS '=' NUMBER {
-                                     if ($3 == 0) parse_str(user_conf_d, "external_functions=0", TRUE);
-                                     else         parse_str(user_conf_d, "external_functions=1", TRUE); }
-    |    K_NOEXTERNAL_FUNCTIONS   {               parse_str(user_conf_d, "external_functions=0", TRUE); }
-    |    K_EXEC_LUA               {               parse_str(user_conf_d, "exec_lua=1", TRUE); }
+                                     if ($3 == 0) set_protected("external_functions", "0");
+                                     else         set_protected("external_functions", "1"); }
+    |    K_NOEXTERNAL_FUNCTIONS   {               set_protected("external_functions", "0"); }
+    |    K_EXEC_LUA               {               set_protected("exec_lua", "1"); }
     |    K_EXEC_LUA '=' NUMBER    {
-                                     if ($3 == 0) parse_str(user_conf_d, "exec_lua=0", TRUE);
-                                     else         parse_str(user_conf_d, "exec_lua=1", TRUE); }
-    |    K_NOEXEC_LUA             {               parse_str(user_conf_d, "exec_lua=0", TRUE); }
+                                     if ($3 == 0) set_protected("exec_lua", "0");
+                                     else         set_protected("exec_lua", "1"); }
+    |    K_NOEXEC_LUA             {               set_protected("exec_lua", "0"); }
     |    K_HALF_PAGE_SCROLL       {               parse_str(user_conf_d, "half_page_scroll=1", TRUE); }
     |    K_HALF_PAGE_SCROLL '=' NUMBER
                                   {  if ($3 == 0) parse_str(user_conf_d, "half_page_scroll=0", TRUE);
@@ -1758,17 +1758,13 @@ setitem :
                                   parse_str(user_conf_d, "newline_action=l", TRUE);
                                   }
     |    K_DEFAULT_COPY_TO_CLIPBOARD_CMD '=' strarg {
-                                  char cmd[MAXCMD];
                                   char * s = (char *) $3;
-                                  sprintf(cmd, "default_copy_to_clipboard_cmd=%s", s);
-                                  parse_str(user_conf_d, cmd, FALSE);
+                                  set_protected("default_copy_to_clipboard_cmd", s);
                                   scxfree(s);
                                   }
     |    K_DEFAULT_PASTE_FROM_CLIPBOARD_CMD '=' strarg {
-                                  char cmd[MAXCMD];
                                   char * s = (char *) $3;
-                                  sprintf(cmd, "default_paste_from_clipboard_cmd=%s", s);
-                                  parse_str(user_conf_d, cmd, FALSE);
+                                  set_protected("default_paste_from_clipboard_cmd", s);
                                   scxfree(s);
                                   }
 
@@ -1790,10 +1786,8 @@ setitem :
                                      else         parse_str(user_conf_d, "copy_to_clipboard_wysiwyg=1", TRUE); }
     |    K_NOCOPY_TO_CLIPBOARD_WYSIWYG {          parse_str(user_conf_d, "copy_to_clipboard_wysiwyg=0", TRUE); }
     |    K_DEFAULT_OPEN_FILE_UNDER_CURSOR_CMD '=' strarg {
-                                  char cmd[MAXCMD];
                                   char * s = (char *) $3;
-                                  sprintf(cmd, "default_open_file_under_cursor_cmd=%s", s);
-                                  parse_str(user_conf_d, cmd, FALSE);
+                                  set_protected("default_open_file_under_cursor_cmd", s);
                                   scxfree(s);
                                   }
 

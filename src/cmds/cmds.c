@@ -47,6 +47,7 @@
 #include <wchar.h>
 #include <wctype.h>
 #include <limits.h>
+#include "../file.h"
 #include "cmds.h"
 #include "../main.h"
 #include "../maps.h"
@@ -120,6 +121,7 @@ void flush_saved() {
     p = freeents;
     while (p != NULL) {
         (void) clearent(p);
+        free_trigger(p);
         q = p->next;
         free(p);
         p = q;
@@ -1405,6 +1407,8 @@ void send_script_command(wchar_t * command) {
  * \return none
  */
 void send_to_interp(wchar_t * oper) {
+    int previous_line = sheet_line;
+    sheet_line = 0; // it is not a line of the sheet, even if a trigger is run while loading
     if (get_conf_int("nocurses")) {
         int pos = -1;
         if ((pos = wstr_in_wstr(oper, L"\n")) != -1)
@@ -1419,6 +1423,7 @@ void send_to_interp(wchar_t * oper) {
     yyparse();
     linelim = -1;
     line[0]='\0';
+    sheet_line = previous_line;
     // commented on 28/04/2021. EvalAll should be used only on certain occasions.
     // Use EvalRange instead when possible, and certainly not here everytime sending to interp.
     //if (get_conf_int("autocalc") && ! roman->loading) EvalAll();

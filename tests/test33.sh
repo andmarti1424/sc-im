@@ -10,6 +10,11 @@ NAME=test33
 VALGRIND_CMD='valgrind -v --log-file=${NAME}_vallog --tool=memcheck --track-origins=yes --leak-check=full --show-leak-kinds=all --show-reachable=no'
 . assert.sh
 
+# configuration of this test: options
+export XDG_CONFIG_HOME=$PWD/${NAME}_conf
+mkdir -p $XDG_CONFIG_HOME/sc-im
+echo 'set external_functions' > $XDG_CONFIG_HOME/sc-im/scimrc
+
 if [ "$1" == "keep-vallog" ]; then KEEP=$1; fi
 
 # $1 "curses" if the interface was used: ncurses itself has blocks "possibly lost"
@@ -159,4 +164,5 @@ test_count $'lll=1\ndc'  2
 rm -f ${NAME}_n
 
 rm -f ${NAME}_out.sc
+rm -rf ${NAME}_conf
 assert_end ${NAME}

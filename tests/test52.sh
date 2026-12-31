@@ -10,6 +10,11 @@ NAME=test52
 VALGRIND_CMD='valgrind -v --log-file=${NAME}_vallog --tool=memcheck --track-origins=yes --leak-check=full --show-leak-kinds=all --show-reachable=no'
 . assert.sh
 
+# configuration of this test: options and Lua scripts
+export XDG_CONFIG_HOME=$PWD/${NAME}_conf
+mkdir -p $XDG_CONFIG_HOME/sc-im/lua
+echo 'set external_functions' > $XDG_CONFIG_HOME/sc-im/scimrc
+
 if [ "$1" == "keep-vallog" ]; then KEEP=$1; fi
 
 # $1 "curses" if the interface was used: ncurses itself has blocks "possibly lost"
@@ -152,7 +157,7 @@ rm -f ${NAME}_in.sc
 ### issue 866: deleting a cell does not evaluate the ones that do not depend on it
 printf '#!/bin/sh\necho x >> %s_count\necho 7\n' ${NAME} > ${NAME}_ext
 chmod +x ${NAME}_ext
-echo -e "set external_functions\nlet A0 = 1\nlet A1 = 2\nlet C0 = @ston(@ext(\"./${NAME}_ext\",A0))\ngoto A1" > ${NAME}_in.sc
+echo -e "let A0 = 1\nlet A1 = 2\nlet C0 = @ston(@ext(\"./${NAME}_ext\",A0))\ngoto A1" > ${NAME}_in.sc
 # $1 keys $2 number of times that the command is run: once when loading
 test_runs() {
     rm -f ${NAME}_count
@@ -170,15 +175,14 @@ test_runs 'k dd'        2
 rm -f ${NAME}_ext ${NAME}_count
 
 if grep -q '^-DXLUA$' <<< "$(../src/sc-im --version 2>&1)"; then
-    if [ -d lua ]; then MADE=0; else mkdir lua; MADE=1; fi
-    echo 'sc.lsetstr(sc.curcol(), sc.currow(), "hi")' > lua/${NAME}.lua
+    echo 'sc.lsetstr(sc.curcol(), sc.currow(), "hi")' > $XDG_CONFIG_HOME/sc-im/lua/${NAME}.lua
     echo -e "let A0 = 1\nlet A1 = 2\nleftstring C0 = @lua(\"${NAME}.lua\",0)\ngoto C0" > ${NAME}_in.sc
     test_keys 'h h j x'     ${NAME}_in.sc '1.00'
     test_keys 'h h j dd'    ${NAME}_in.sc '1.00'
     test_keys 'h x'         ${NAME}_in.sc '1.00\n2.00'
-    rm -f lua/${NAME}.lua
-    if [ $MADE == 1 ]; then rmdir lua; fi
+    rm -f $XDG_CONFIG_HOME/sc-im/lua/${NAME}.lua
 fi
 
 rm -f ${NAME}_in.sc ${NAME}_out.csv ${NAME}_cmds
+rm -rf ${NAME}_conf
 assert_end ${NAME}

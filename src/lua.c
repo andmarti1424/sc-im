@@ -404,7 +404,7 @@ char * doLUA(struct sheet * sh, struct ent * ent, struct enode * se, int dg_stor
     row = ent->row;
     col = ent->col;
 
-    sprintf(buffer, "lua/%s", cmd);
+    snprintf(buffer, sizeof(buffer), "lua/%s", cmd);
     if (cmd != NULL) free(cmd);
     if (plugin_exists(buffer, strlen(buffer), buffer1)) {
         if (luaL_loadfile(L, buffer1)) {              /* Load but don't run the Lua script */
@@ -528,7 +528,7 @@ void doLuaTrigger_cell(struct ent *p, int flags) {
     row = p->row;
     col = p->col;
 
-    sprintf(buffer,"lua/%s",trigger->file);
+    snprintf(buffer, sizeof(buffer), "lua/%s", trigger->file);
     if(plugin_exists(buffer,strlen(buffer),buffer1)) {
         if (luaL_loadfile(L, buffer1))           /* Load but don't run the Lua script */
             return;

@@ -10,6 +10,10 @@ NAME=test56
 VALGRIND_CMD='valgrind -v --log-file=${NAME}_vallog --tool=memcheck --track-origins=yes --leak-check=full --show-leak-kinds=all --show-reachable=no'
 . assert.sh
 
+# configuration of this test: Lua scripts
+export XDG_CONFIG_HOME=${NAME}_conf # short, so the error is seen in the screen
+mkdir -p $XDG_CONFIG_HOME/sc-im/lua
+
 if [ "$1" == "keep-vallog" ]; then KEEP=$1; fi
 
 # $1 "curses" if the interface was used: ncurses itself has blocks "possibly lost"
@@ -89,11 +93,9 @@ rm -f ${NAME}_out.sc
 
 ### errors of Lua are shown in the screen
 if grep -q '^-DXLUA$' <<< "$(../src/sc-im --version 2>&1)"; then
-    if [ -d lua ]; then MADE=0; else mkdir lua; MADE=1; fi
-    echo 'error("something bad")' > lua/${NAME}.lua
+    echo 'error("something bad")' > $XDG_CONFIG_HOME/sc-im/lua/${NAME}.lua
     test_screen '\\"@lua("'${NAME}'.lua",0)\n k :q!\n'   1 'FATAL ERROR' 1 'something bad' 2 '100.00'
-    rm -f lua/${NAME}.lua
-    if [ $MADE == 1 ]; then rmdir lua; fi
+    rm -f $XDG_CONFIG_HOME/sc-im/lua/${NAME}.lua
 fi
 
 ### plots. sc-im is built here with a gnuplot that just shows the data it gets, as it might not be installed
@@ -112,7 +114,7 @@ PATH=$PWD/${NAME}_build/bin:$PATH make -C ${NAME}_build/src clean > /dev/null 2>
 PATH=$PWD/${NAME}_build/bin:$PATH make -C ${NAME}_build/src > /dev/null 2>&1
 export SRC=${NAME}_build/src
 for type in line scatter bar pie; do
-    cp ../src/plot_$type .
+    cp ../src/plot_$type $XDG_CONFIG_HOME/sc-im
     test_screen 'gg v j l :plot\x20'$type'\n \n =8.5\n :q!\n'  5 "plot_$type" 5 '200.00,50.00' 6 '100.00' 6 '50.00' 7 '8.5'
 done
 test_screen ':plotedit\x20line\n :q!\n'             1 'EDITED' 1 'plot_line' 1 '100.00'
@@ -120,8 +122,8 @@ test_screen ':plot\x20other\n :q!\n'                1 'plot option not valid'
 # one after the other
 test_screen 'gg v j l :plot\x20line\n \n :!\x20echo\x20HELLO\n \n gg v j l :plot\x20line\n \n :q!\n' 5 'PLOTTED' 6 '100.00' 7 'HELLO' 8 '100.00' 13 'PLOTTED' 14 '100.00'
 unset SRC
-rm -f plot_line plot_scatter plot_bar plot_pie
 rm -rf ${NAME}_build
 
 rm -f ${NAME}_cmds ${NAME}_vallog
+rm -rf ${NAME}_conf
 assert_end ${NAME}

@@ -52,6 +52,8 @@
 #include "conf.h"
 #include "sc.h"
 #include "utils/dictionary.h"
+#include "file.h"
+#include "xmalloc.h"
 
 
 const char default_config[] =
@@ -280,4 +282,22 @@ int change_config_parameter(wchar_t * inputline) {
     free(value_bef);
     free(key);
     return 0;
+}
+
+
+/**
+ * \brief Set an option that can run programs, or enable them. It is ignored if it is in a sheet
+ * \param[in] name
+ * \param[in] value
+ * \return none
+ */
+void set_protected(const char * name, const char * value) {
+    if (sheet_line) {
+        ignore_in_sheet(name, 0);
+        return;
+    }
+    char * option = scxmalloc(strlen(name) + strlen(value) + 2);
+    sprintf(option, "%s=%s", name, value);
+    parse_str(user_conf_d, option, FALSE);
+    scxfree(option);
 }

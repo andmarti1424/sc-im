@@ -1,4 +1,3 @@
-set default_copy_to_clipboard_cmd="cat <"
 leftstring A0 = "5\" pipe"
 leftstring A1 = "\"all\""
 leftstring A2 = "c:\dir\file"

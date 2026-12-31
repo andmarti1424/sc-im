@@ -24,6 +24,12 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 12/31/2026:
+            SECURITY: a sheet can not run programs or write files when it is opened. EXECUTE, EXPORT, CCOPY, CPASTE, PLOT, FCOPY, QUIT and mappings are ignored in a .sc file
+            SECURITY: external_functions, exec_lua and the default_*_cmd options can not be set in a sheet. Set them in scimrc
+            SECURITY: Lua scripts, C modules and plot templates are not taken from the current directory
+            SECURITY: gf does not run the text of the cell, and the name of a file is not run as a command
+            Added test69.
+
             Marks with capital letters are saved in the file, and MARK takes them as different from the ones with lower case
             Added test68.
 

@@ -10,6 +10,11 @@ NAME=test48
 VALGRIND_CMD='valgrind -v --log-file=${NAME}_vallog --tool=memcheck --track-origins=yes --leak-check=full --show-leak-kinds=all --show-reachable=no'
 . assert.sh
 
+# configuration of this test: options and Lua scripts
+export XDG_CONFIG_HOME=$PWD/${NAME}_conf
+mkdir -p $XDG_CONFIG_HOME/sc-im/lua
+echo 'set external_functions' > $XDG_CONFIG_HOME/sc-im/scimrc
+
 if [ "$1" == "keep-vallog" ]; then KEEP=$1; fi
 
 # $1 "curses" if the interface was used: ncurses itself has blocks "possibly lost"
@@ -155,7 +160,7 @@ EXT="@ext(\"$PWD/${NAME}_ext r\","
 KEXT="@ext(\"$PWD/${NAME}_ext\\x20r\"," # to send it as keys
 # $1 content of the file. $2 commands. $3 expected output, and then the number of times that the command was run
 test_ext() {
-    echo -e "set external_functions\n$1\nlet B1 = 1\nlet B2 = 2" > ${NAME}_in.sc
+    echo -e "$1\nlet B1 = 1\nlet B2 = 2" > ${NAME}_in.sc
     rm -f ${NAME}_count
     touch ${NAME}_count
     CMD="$2"
@@ -175,14 +180,16 @@ test_ext "$A"                       'FILL B2:B2 7 1\nGETSTRING A0' 'r1\n1'
 test_ext "$A"                       'DELETEROW 2\nGETSTRING A0' 'r1\n2'
 test_ext "$A\nlet C5 = 1\nlet D5 = 1" 'DELETECOL C\nGETSTRING A0' 'r1\n2'
 # disabled: just one warning
+mv $XDG_CONFIG_HOME/sc-im/scimrc ${NAME}_rc
 echo -e "$A\nlet B1 = 1" > ${NAME}_in.sc
 assert 'output ${NAME}_in.sc "GETNUM B1"' 'Warning: external functions disabled; using null value\n1'
+mv ${NAME}_rc $XDG_CONFIG_HOME/sc-im/scimrc
 check_vallog
 rm ${NAME}_in.sc
 
 # with the interface. $1 keys. $2 expected content of the sheet, and then the number of times that the command was run
 test_ext_keys() {
-    echo -e "set external_functions\nlet B1 = 1\n$A\ngoto C0" > ${NAME}_in.sc
+    echo -e "let B1 = 1\n$A\ngoto C0" > ${NAME}_in.sc
     KEYS="$1"' gg :e!\x20csv\x20test48_out.csv\n :q!\n'
     rm -f ${NAME}_count
     assert 'keys ${NAME}_in.sc "" "$KEYS" ""; grep -c x ${NAME}_count' "$2"
@@ -200,12 +207,11 @@ rm -f ${NAME}_ext
 ### Lua. the first letter of the message was lost
 FEATURES=$(../src/sc-im --version 2>&1) # not with a pipe: grep -q closes it before sc-im ends
 if grep -q '^-DXLUA$' <<< "$FEATURES"; then
-    if [ -d lua ]; then MADE=0; else mkdir lua; MADE=1; fi
-    echo 'error("bad")' > lua/${NAME}.lua
-    test_output "RIGHTSTRING E9=@lua(\"${NAME}.lua\",1)\nGETNUM C0" "FATAL ERROR: lua_pcall() failed: $PWD/lua/${NAME}.lua:1: bad\n5"
-    rm -f lua/${NAME}.lua
-    if [ $MADE == 1 ]; then rmdir lua; fi
+    echo 'error("bad")' > $XDG_CONFIG_HOME/sc-im/lua/${NAME}.lua
+    test_output "RIGHTSTRING E9=@lua(\"${NAME}.lua\",1)\nGETNUM C0" "FATAL ERROR: lua_pcall() failed: $XDG_CONFIG_HOME/sc-im/lua/${NAME}.lua:1: bad\n5"
+    rm -f $XDG_CONFIG_HOME/sc-im/lua/${NAME}.lua
 fi
 
 rm -f ${NAME}_out.csv ${NAME}_cmds
+rm -rf ${NAME}_conf
 assert_end ${NAME}

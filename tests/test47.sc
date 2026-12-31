@@ -1,4 +1,3 @@
-set default_copy_to_clipboard_cmd="cat <"
 let A0 = 5
 label A0 = "center"
 let B0 = 5

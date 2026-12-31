@@ -470,8 +470,9 @@ void do_commandmode(struct block * sb) {
                 #ifdef NO_WORDEXP
                 name_ok = 1;
                 #else
-                wordexp(name, &p, 0);
-                if ( p.we_wordc < 1 ) {
+                if (wordexp(name, &p, WRDE_NOCMD) != 0) {
+                    sc_error("Failed to expand filename");
+                } else if ( p.we_wordc < 1 ) {
                     sc_error("Failed expanding filepath");
 
                 } else if ( (len = strlen(p.we_wordv[0])) >= sizeof(name) ) {
@@ -1031,8 +1032,9 @@ void do_commandmode(struct block * sb) {
             #ifdef NO_WORDEXP
             name_ok = 1;
             #else
-            wordexp(name, &p, 0);
-            if ( p.we_wordc < 1 ) {
+            if (wordexp(name, &p, WRDE_NOCMD) != 0) {
+                sc_error("Failed to expand filename");
+            } else if ( p.we_wordc < 1 ) {
                 sc_error("Failed to expand filename");
             } else if ( (len = strlen(p.we_wordv[0])) >= sizeof(name) ) {
                 sc_error("File path too long");

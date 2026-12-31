@@ -10,6 +10,10 @@ NAME=test51
 VALGRIND_CMD='valgrind -v --log-file=${NAME}_vallog --tool=memcheck --track-origins=yes --leak-check=full --show-leak-kinds=all --show-reachable=no'
 . assert.sh
 
+# configuration of this test: Lua scripts
+export XDG_CONFIG_HOME=$PWD/${NAME}_conf
+mkdir -p $XDG_CONFIG_HOME/sc-im/lua
+
 if [ "$1" == "keep-vallog" ]; then KEEP=$1; fi
 
 # $1 "curses" if the interface was used: ncurses itself has blocks "possibly lost"
@@ -69,16 +73,15 @@ else: os.kill(pid, 9)' "$2" "$3" "$4" $(eval echo $VALGRIND_CMD) ../src/sc-im $1
     rm -f ${NAME}_out.csv
 }
 
-if [ -d lua ]; then MADE=0; else mkdir lua; MADE=1; fi
 COUNT="local f = io.open('${NAME}_count', 'a'); f:write('x\n'); f:close()"
-echo "$COUNT; return 'r'..tostring(sc.lgetnum(0, 0))" > lua/${NAME}.lua
-echo "$COUNT; return '7'" > lua/${NAME}_num.lua
-echo "$COUNT; local c, r = sc.a2colrow('B1'); sc.lsetnum(c, r, sc.lgetnum(c, r) + 1)" > lua/${NAME}_inc.lua
-echo "$COUNT; sc.lsetform(4, 0, 'A0/B0')" > lua/${NAME}_form.lua
-echo "$COUNT; sc.sc('newsheet \"'..sc.lquery('name')..'\"')" > lua/${NAME}_query.lua
-echo "$COUNT; if n then return nil end; n = 1; return 'first'" > lua/${NAME}_once.lua
-echo "$COUNT; sc.lsetform(c, r, '5')" > lua/${NAME}_own.lua
-echo "$COUNT; error('bad')" > lua/${NAME}_err.lua
+echo "$COUNT; return 'r'..tostring(sc.lgetnum(0, 0))" > $XDG_CONFIG_HOME/sc-im/lua/${NAME}.lua
+echo "$COUNT; return '7'" > $XDG_CONFIG_HOME/sc-im/lua/${NAME}_num.lua
+echo "$COUNT; local c, r = sc.a2colrow('B1'); sc.lsetnum(c, r, sc.lgetnum(c, r) + 1)" > $XDG_CONFIG_HOME/sc-im/lua/${NAME}_inc.lua
+echo "$COUNT; sc.lsetform(4, 0, 'A0/B0')" > $XDG_CONFIG_HOME/sc-im/lua/${NAME}_form.lua
+echo "$COUNT; sc.sc('newsheet \"'..sc.lquery('name')..'\"')" > $XDG_CONFIG_HOME/sc-im/lua/${NAME}_query.lua
+echo "$COUNT; if n then return nil end; n = 1; return 'first'" > $XDG_CONFIG_HOME/sc-im/lua/${NAME}_once.lua
+echo "$COUNT; sc.lsetform(c, r, '5')" > $XDG_CONFIG_HOME/sc-im/lua/${NAME}_own.lua
+echo "$COUNT; error('bad')" > $XDG_CONFIG_HOME/sc-im/lua/${NAME}_err.lua
 T="@lua(\"${NAME}.lua\",0)"
 N="@ston(@lua(\"${NAME}_num.lua\",0))"
 
@@ -162,6 +165,6 @@ CMD="LEFTSTRING C0=@lua(\"${NAME}_own.lua\",0)\nRECALC\nGETNUM A0"
 assert "output ${NAME}.sc \"\$CMD\"" '100'
 check_vallog
 
-rm -f lua/${NAME}*.lua ${NAME}_in.sc ${NAME}_count ${NAME}_out.csv ${NAME}_cmds
-if [ $MADE == 1 ]; then rmdir lua; fi
+rm -f $XDG_CONFIG_HOME/sc-im/lua/${NAME}*.lua ${NAME}_in.sc ${NAME}_count ${NAME}_out.csv ${NAME}_cmds
+rm -rf ${NAME}_conf
 assert_end ${NAME}

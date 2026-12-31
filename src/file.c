@@ -120,6 +120,7 @@ void erasedb(struct sheet * sheet, int _free) {
         for (c = 0; c++ < sheet->maxcols; pp++)
             if (*pp != NULL) {
                 clearent(*pp);
+                free_trigger(*pp);
                 if (_free) {
                     free(*pp);
                     *pp = NULL;
@@ -138,6 +139,44 @@ void erasedb(struct sheet * sheet, int _free) {
     sheet->currow = sheet->curcol = 0;
 }
 
+int sheet_line = 0;                     // see sheet_line in file.h
+static int loading_rc = 0;              // the next file that is read is the configuration one
+static struct {
+    int count;                          // commands and options of the sheet that were ignored
+    int line;                           // the first one of them. a command is shown before an option
+    int is_command;
+    char name[64];
+} ignored;
+
+/**
+ * \brief Take note of a command or option that a sheet can not have, to show it once the file is loaded
+ * \param[in] name
+ * \param[in] is_command 1 if it is a command. 0 if it is an option of SET
+ * \return none
+ */
+void ignore_in_sheet(const char * name, int is_command) {
+    if (ignored.count++ && ignored.is_command >= is_command) return;
+    ignored.line = sheet_line;
+    ignored.is_command = is_command;
+    snprintf(ignored.name, sizeof(ignored.name), "%s", name);
+}
+
+
+/**
+ * \brief Show what was ignored in the sheet that was just read
+ * \return none
+ */
+static void show_ignored() {
+    if (! ignored.count) return;
+    char more[32] = "";
+    if (ignored.count > 1) snprintf(more, sizeof(more), " (and %d more)", ignored.count - 1);
+    if (ignored.is_command)
+        sc_error("Line %d: %s is not allowed in a sheet, so it was ignored%s", ignored.line, ignored.name, more);
+    else // old versions wrote some of them. it does not wait for a key
+        sc_info("Line %d: %s can not be set in a sheet. Set it in scimrc%s", ignored.line, ignored.name, more);
+}
+
+
 /**
  * \brief load rc config file
  * \return none
@@ -151,7 +190,9 @@ void load_rc(void) {
         snprintf(config_dir, PATHLEN-(sizeof CONFIG_FILE), "%s/sc-im", home);
         mkdir(config_dir,0777);
         snprintf(rcpath, PATHLEN, "%s/%s", config_dir, CONFIG_FILE);
+        loading_rc = 1;
         (void) readfile(rcpath, 0);
+        loading_rc = 0;
     }
     /* Default to compile time if XDG_CONFIG_HOME not found */
     else if ((home = getenv("HOME"))) {
@@ -159,7 +200,9 @@ void load_rc(void) {
         sprintf(config_dir, "%s/%s", home, CONFIG_DIR);
         mkdir(config_dir,0777);
         snprintf(rcpath, PATHLEN, "%s/%s/%s", home, CONFIG_DIR, CONFIG_FILE);
+        loading_rc = 1;
         (void) readfile(rcpath, 0);
+        loading_rc = 0;
     }
 }
 
@@ -336,7 +379,7 @@ int savefile() {
 
 #ifndef NO_WORDEXP
         int rc;
-        if ((rc = wordexp(name, &p, 0)) != 0) {
+        if ((rc = wordexp(name, &p, WRDE_NOCMD)) != 0) {
             sc_error("Failed expanding filepath: %s", worderror(rc));
             return -1;
         }
@@ -844,6 +887,9 @@ void write_cells(FILE * f, struct roman * doc, struct sheet * sh, int r0, int c0
  * SC_READFILE_DOESNTEXIST if the file doesn't exist.
  */
 sc_readfile_result readfile(char * fname, int eraseflg) {
+    // everything but the configuration file is a sheet, no matter its name
+    int is_sheet = ! loading_rc;
+    loading_rc = 0;
     struct roman * roman = session->cur_doc;
     char * curfile = roman->name;
     if (! strlen(fname)) return 0;
@@ -973,15 +1019,21 @@ sc_readfile_result readfile(char * fname, int eraseflg) {
     char * file_line = NULL;
     size_t file_line_size = 0;
     hold_external++; // all is evaluated below, once the file is loaded
+    int nline = 0;
+    ignored.count = 0;
     while (! brokenpipe && getline(&file_line, &file_line_size, f) != -1) {
         line_reserve(strlen(file_line) + 1);
         strcpy(line, file_line);
         linelim = 0;
+        nline++;
+        sheet_line = is_sheet ? nline : 0;
         if (line[0] != '#') (void) yyparse();
     }
+    sheet_line = 0;
     free(file_line);
     fclose(f);
     hold_external--;
+    show_ignored();
 
     roman->loading = 0;
     linelim = -1;
@@ -2140,56 +2192,36 @@ int count_lines(FILE * f) {
 
 
 /**
- * \brief plugin_exists()
- * \param[in] name
- * \param[in] len
- * \param[in] path
- * \return none
+ * \brief Look for a Lua script, a C module or a plot template
+ * \details They are looked for in the directories of the configuration and in the one where sc-im is installed.
+ * The current directory is not one of them: it could have files that came with a sheet of other person
+ * \param[in] name relative to those directories
+ * \param[in] len length of name
+ * \param[out] path of PATHLEN bytes
+ * \return 1 if it exists. 0 otherwise
  */
 int plugin_exists(char * name, int len, char * path) {
-    FILE * fp;
-    static char * HomeDir;
-    char cwd[1024];
+    char * home = getenv("HOME");
+    char * xdg = getenv("XDG_CONFIG_HOME");
+    // a sheet can have the name: it can not go to other directory
+    if (! strncmp(name, "../", 3) || strstr(name, "/../") != NULL) return 0;
 
-    if (getcwd(cwd, sizeof(cwd)) != NULL) {
-        strcpy((char *) path, cwd);
-        strcat((char *) path, "/");
-        strncat((char *) path, name, len);
-        if ((fp = fopen((char *) path, "r"))) {
+    struct { const char * dir; const char * subdir; } places[] = {
+        { xdg, "/sc-im" },
+        { home, "/" CONFIG_DIR }, // default ~/.config/sc-im
+        { home, "/.scim" },       // legacy path
+        { HELP_PATH, "" }
+    };
+    int i;
+    for (i = 0; i < 4; i++) {
+        if (places[i].dir == NULL) continue;
+        int n = snprintf(path, PATHLEN, "%s%s/%.*s", places[i].dir, places[i].subdir, len, name);
+        if (n < 0 || n >= PATHLEN) continue;
+        FILE * fp = fopen(path, "r");
+        if (fp != NULL) {
             fclose(fp);
             return 1;
         }
-    }
-    /* Check XDG_CONFIG_HOME */
-    if ((HomeDir = getenv("XDG_CONFIG_HOME"))) {
-        sprintf((char *) path, "%s/sc-im/%s", HomeDir, name);
-        if ((fp = fopen((char *) path, "r"))) {
-            fclose(fp);
-            return 1;
-        }
-    }
-    /* Check compile time path (default ~/.config/sc-im) */
-    if ((HomeDir = getenv("HOME"))) {
-        sprintf((char *) path, "%s/%s/%s", HomeDir, CONFIG_DIR, name);
-        if ((fp = fopen((char *) path, "r"))) {
-            fclose(fp);
-            return 1;
-        }
-    }
-    /* LEGACY PATH */
-    if ((HomeDir = getenv("HOME"))) {
-        sprintf((char *) path, "%s/.scim/%s", HomeDir, name);
-        if ((fp = fopen((char *) path, "r"))) {
-            fclose(fp);
-            return 1;
-        }
-    }
-    strcpy((char *) path, HELP_PATH);
-    strcat((char *) path, "/");
-    strncat((char *) path, name, len);
-    if ((fp = fopen((char *) path, "r"))) {
-        fclose(fp);
-        return 1;
     }
     return 0;
 }
@@ -2316,10 +2348,20 @@ int backup_exists(char * file) {
 void openfile_nested(char * file) {
     char * cmd = get_conf_value("default_open_file_under_cursor_cmd");
     if (cmd == NULL || ! strlen(cmd)) return;
-    char syscmd[PATHLEN + strlen(cmd)];
-    sprintf(syscmd, "%s", cmd);
-    sprintf(syscmd + strlen(syscmd), " %s", file);
+
+    // the text of the cell is just one argument. the shell must not run anything of it
+    char * syscmd = scxmalloc(strlen(cmd) + 4 * strlen(file) + 4);
+    char * s = syscmd + sprintf(syscmd, "%s '", cmd);
+    for (; *file != '\0'; file++) {
+        if (*file == '\'') {
+            strcpy(s, "'\\''");
+            s += 4;
+        } else
+            *s++ = *file;
+    }
+    strcpy(s, "'");
     system(syscmd);
+    scxfree(syscmd);
 }
 
 
@@ -2440,7 +2482,7 @@ void load_tbl(char * loading_file) {
     memcpy(name, loading_file, len+1);
     #else
     int rc;
-    if((rc = wordexp(loading_file, &p, 0))== 0){
+    if((rc = wordexp(loading_file, &p, WRDE_NOCMD))== 0){
         for (c=0; c < p.we_wordc; c++) {
             if (c) sprintf(name + strlen(name), " ");
             sprintf(name + strlen(name), "%s", p.we_wordv[c]);
@@ -2452,6 +2494,17 @@ void load_tbl(char * loading_file) {
     }
 
     #endif
+
+    // a name that begins with | would be taken as a command when saving the file
+    if (name[strspn(name, " ")] == '|') {
+        size_t length = strlen(name);
+        if (length + 3 > sizeof(name)) {
+            sc_error("File path too long");
+            return;
+        }
+        memmove(name + 2, name, length + 1);
+        memcpy(name, "./", 2);
+    }
 
     if (strlen(name) != 0) {
         sc_readfile_result result = readfile(name, 0);

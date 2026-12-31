@@ -10,6 +10,11 @@ NAME=test47
 VALGRIND_CMD='valgrind -v --log-file=${NAME}_vallog --tool=memcheck --track-origins=yes --leak-check=full --show-leak-kinds=all --show-reachable=no'
 . assert.sh
 
+# configuration of this test: options
+export XDG_CONFIG_HOME=$PWD/${NAME}_conf
+mkdir -p $XDG_CONFIG_HOME/sc-im
+echo 'set default_copy_to_clipboard_cmd="cat <"' > $XDG_CONFIG_HOME/sc-im/scimrc
+
 if [ "$1" == "keep-vallog" ]; then KEEP=$1; fi
 
 # $1 "curses" if the interface was used: ncurses itself has blocks "possibly lost"
@@ -133,7 +138,8 @@ test_output 'SET copy_to_clipboard_wysiwyg=0\nCCOPY A0:B2' "Illegal numeric expr
 # $7 milliseconds between the keys that are sent together
 # print the cell where the cursor ends
 idle() {
-    echo -e "set command_timeout=$1\nlet A0 = 1\n$6\ngoto A0" > ${NAME}_in.sc
+    echo "$6" > $XDG_CONFIG_HOME/sc-im/scimrc
+    echo -e "set command_timeout=$1\nlet A0 = 1\ngoto A0" > ${NAME}_in.sc
     python3 -c 'import os, pty, re, select, sys, time
 name, keys, times, low, high, gap = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6])
 pid, fd = pty.fork()
@@ -179,4 +185,5 @@ assert "idle 3000 lkj 1 2500 2501 '$MAP' 1000"  'E0'
 assert "idle 3000 lkj 1 100 101 '$MAP' 2200"    'B1'
 
 rm -f ${NAME}_out.csv ${NAME}_cmds
+rm -rf ${NAME}_conf
 assert_end ${NAME}
