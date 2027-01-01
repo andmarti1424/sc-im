@@ -77,8 +77,8 @@ test_output() {
 F=${NAME}.sc
 
 ### values. the two arguments form uses the sheet of the formula
-# the empty ones, A2 and B4, are not shown by output
-VALUES='20\n42\n10\n10\nREF\n11\n0\n0\nhi\nhi!\nhi\nhi\nhi'
+# A2 has no number, and it is not shown by output
+VALUES='20\n42\n10\n10\nREF\n11\n0\n0\nhi\nhi!\nhi\nhi\nREF\nhi'
 test_output $F 'GETNUM A0:A8\nGETSTRING B0:B5'                                      "$VALUES"
 test_output $F 'RECALC\nRECALC\nGETNUM A0:A8\nGETSTRING B0:B5'                      "$VALUES"
 # and the same from other sheet
@@ -114,7 +114,7 @@ test_output $F 'LEFTSTRING E0=@sval("main","E",0)'                              
 test_output $F 'LET B0=@nval("data 1","B",0)\nRECALC\nGETNUM B0'                    '20'
 
 ### a sheet that is deleted
-test_output $F 'movetosheet "data 1"\ndelsheet!\nRECALC\nGETNUM A0:A1\nGETNUM A4\nGETSTRING B0' 'REF\nREF\nREF'
+test_output $F 'movetosheet "data 1"\ndelsheet!\nRECALC\nGETNUM A0:A1\nGETNUM A4\nGETSTRING B0' 'REF\nREF\nREF\nREF'
 
 ### it is evaluated after the cells it uses, no matter the sheet
 echo -e 'newsheet "a"\nnewsheet "b"\nmovetosheet "a"\nlet A0 = @nval("b","A",0)+1\nlet A1 = 3\nmovetosheet "b"\nlet A0 = @nval("b","A",1)+1\nlet A1 = @nval("a","A",1)+1\nmovetosheet "a"\ngoto A0' > ${NAME}_in.sc

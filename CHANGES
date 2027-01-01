@@ -18,6 +18,14 @@ this could allow future use of registers to copy to and paste from.
 
 *********
 v0.8.7
+01/01/2027:
+            Errors of the cells are not lost in the texts that use them: A0#"x" shows ERROR if A0 has an error.
+            Sheets that showed a text calculated from an error show ERROR or REF now.
+            Show ERROR in the screen in all the cells that depend on an error. Some, like @sum(A0:A2), showed a number.
+            GETSTRING prints ERROR or REF if the formula of the text has an error, like GETNUM.
+            Export @count to xlsx as COUNTA, as it also counts the texts, and import COUNTA as @count.
+            Added test79
+
 12/31/2026:
             Fix background of the help in terminals with 8 colors. Issue #942.
             Fix blinking screen, and background with inverted colors, with ncurses 6.0 and older ones. Issue #767.

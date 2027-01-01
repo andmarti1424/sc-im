@@ -165,7 +165,8 @@ void getstring(int r0, int c0, int rn, int cn, FILE * fd) {
         for (c = c0, pp = ATBL(sh, sh->tbl, r, c); c <= cn; pp++, c++) {
             *line = '\0';
             linelim = 0;
-            if (*pp && (*pp)->label) line_add_str((*pp)->label);
+            if (*pp && (*pp)->cellerror && (*pp)->flags & is_strexpr) line_add_str(cell_error_name(*pp));
+            else if (*pp && (*pp)->label) line_add_str((*pp)->label);
             sc_value("%s", line);
             if (brokenpipe) {
                 linelim = -1;

@@ -407,7 +407,7 @@ static void import_xlsx_formula(int r, int c, const char * formula) {
     // we take some excel common function and adds a @ to them
     // we replace count sum avg with @count, @sum, @prod, @avg, @min, @max
     static const char * functions[][2] = {
-        { "COUNT", "@COUNT" }, { "SUM", "@SUM" }, { "PRODUCT", "@PROD" }, { "AVERAGE", "@AVG" },
+        { "COUNT", "@COUNT" }, { "@COUNTA", "@COUNT" }, { "SUM", "@SUM" }, { "PRODUCT", "@PROD" }, { "AVERAGE", "@AVG" },
         { "MIN", "@MIN" }, { "MAX", "@MAX" }, { "ABS", "@ABS" }, { "STDEV", "@STDDEV" }
     };
     char * strf = convert_xlsx_formula(formula, session->cur_doc->cur_sh->name, functions, sizeof(functions) / sizeof(functions[0]));
@@ -880,9 +880,9 @@ int export_xlsx(char * filename) {
                     } else if ((*pp) && (*pp)->expr && get_conf_int("xlsx_readformulas"))  {
                         editexp_excel(sh, (*pp)->row, (*pp)->col);
 
-                        // names of functions that are different in xlsx
+                        // names of functions that are different in xlsx. @count also counts the texts, like counta
                         static const char * names[][2] = {
-                            {"@count", "count"}, {"@sum", "sum"}, {"@prod", "product"}, {"@avg", "average"},
+                            {"@count", "counta"}, {"@sum", "sum"}, {"@prod", "product"}, {"@avg", "average"},
                             {"@min", "min"}, {"@max", "max"}, {"@abs", "abs"}, {"@stddev", "stdev"}
                         };
                         char * strf, * formula = malloc(strlen(line) + 2);

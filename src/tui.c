@@ -990,7 +990,7 @@ int ui_show_content(WINDOW * win, int nb_mobile_rows, int nb_mobile_cols) {
                 }
             }
 
-            if ((*p) && (*p)->cellerror == CELLERROR) {
+            if ((*p) && ((*p)->cellerror == CELLERROR || (*p)->cellerror == CELLINVALID)) {
                (void) mvwprintw(win, winrow, wincol, "%*.*s", fieldlen, fieldlen, "ERROR");
                align = 0;
                strcpy(text, "ERROR");

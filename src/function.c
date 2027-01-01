@@ -167,11 +167,12 @@ char * dostindex(struct sheet * sh, struct ent * ent, struct sheet * range_sh, i
     if (c <= maxc && c >=minc && r <= maxr && r >=minr)
         p = *ATBL(range_sh, range_sh->tbl, r, c);
 
+    if (p && p->cellerror)
+        cellerror = p->cellerror == CELLREF ? CELLREF : CELLINVALID;
+
     if (p && p->label) {
         pr = scxmalloc((size_t) (strlen(p->label) + 1));
         (void) strcpy(pr, p->label);
-        if (p->cellerror)
-            cellerror = p->cellerror == CELLREF ? CELLREF : CELLINVALID;
         return (pr);
     } else
         return ((char *) 0);
@@ -300,6 +301,16 @@ double dolookup(struct sheet * sh, struct ent * ent, struct sheet * range_sh, st
 
 
 /**
+ * \brief Check if a cell has to be considered by the functions of a range, like @sum
+ * \param[in] p
+ * \return 1 if it has a number, or a text whose formula has an error. 0 if not
+ */
+static int has_number_or_error(struct ent * p) {
+    return p->flags & is_valid || (p->flags & is_strexpr && p->cellerror);
+}
+
+
+/**
  * \brief docount()
  *
  * \param[in] minr
@@ -326,7 +337,7 @@ double docount(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct
             if (!e || eval(sh, NULL, e, 0))
                 // the following changed for #430. docount should also count cells with strings. not just numbers
                 // TODO: create @counta to count both, and leave @count for just numbers
-                if ((p = *ATBL(sh, sh->tbl, r, c)) && (p->flags & is_valid || p->label) ) {
+                if ((p = *ATBL(sh, sh->tbl, r, c)) && (has_number_or_error(p) || p->label) ) {
                     if (p->cellerror) cellerr = p->cellerror == CELLREF ? CELLREF : CELLINVALID;
                     v++;
                 }
@@ -360,7 +371,7 @@ double dosum(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct e
                 coloffset = c - minc;
             }
             if ( !e || eval(sh, NULL, e, 0))
-                if ((p = *ATBL(sh, sh->tbl, r, c)) && p->flags & is_valid) {
+                if ((p = *ATBL(sh, sh->tbl, r, c)) && has_number_or_error(p)) {
                     if (p->cellerror)
                         cellerr = p->cellerror == CELLREF ? CELLREF : CELLINVALID;
                     v += p->v;
@@ -394,7 +405,7 @@ double doprod(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct 
                 coloffset = c - minc;
             }
             if ( !e || eval(sh, NULL, e, 0))
-                if ((p = *ATBL(sh, sh->tbl, r, c)) && p->flags & is_valid) {
+                if ((p = *ATBL(sh, sh->tbl, r, c)) && has_number_or_error(p)) {
                     if (p->cellerror) cellerr = p->cellerror == CELLREF ? CELLREF : CELLINVALID;
                         v *= p->v;
                 }
@@ -430,7 +441,7 @@ double doavg(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct e
                 coloffset = c - minc;
             }
             if (!e || eval(sh, NULL, e, 0))
-                if ((p = *ATBL(sh, sh->tbl, r, c)) && p->flags & is_valid) {
+                if ((p = *ATBL(sh, sh->tbl, r, c)) && has_number_or_error(p)) {
                     if (p->cellerror) cellerr = p->cellerror == CELLREF ? CELLREF : CELLINVALID;
                     v += p->v;
                     count++;
@@ -471,7 +482,7 @@ double dostddev(struct sheet * sh, int minr, int minc, int maxr, int maxc, struc
                 coloffset = c - minc;
             }
             if (!e || eval(sh, NULL, e, 0))
-                if ((p = *ATBL(sh, sh->tbl, r, c)) && p->flags & is_valid) {
+                if ((p = *ATBL(sh, sh->tbl, r, c)) && has_number_or_error(p)) {
                     if (p->cellerror) cellerr = p->cellerror == CELLREF ? CELLREF : CELLINVALID;
                     v = p->v;
                     lp += v*v;
@@ -512,7 +523,7 @@ double domax(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct e
                 coloffset = c - minc;
             }
             if (!e || eval(sh, NULL, e, 0))
-                if ((p = *ATBL(sh, sh->tbl, r, c)) && p->flags & is_valid) {
+                if ((p = *ATBL(sh, sh->tbl, r, c)) && has_number_or_error(p)) {
                     if (p->cellerror) cellerr = p->cellerror == CELLREF ? CELLREF : CELLINVALID;
 
                     if (! count) {
@@ -555,7 +566,7 @@ double domin(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct e
                 coloffset = c - minc;
             }
             if (!e || eval(sh, NULL, e, 0))
-                if ((p = *ATBL(sh, sh->tbl, r, c)) && p->flags & is_valid) {
+                if ((p = *ATBL(sh, sh->tbl, r, c)) && has_number_or_error(p)) {
                     if (p->cellerror) cellerr = p->cellerror == CELLREF ? CELLREF : CELLINVALID;
                     if (! count) {
                         v = p->v;

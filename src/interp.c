@@ -728,6 +728,9 @@ char * seval(struct sheet * sh, struct ent * ent, struct enode * se, int rebuild
             if (ent && vp && !(vp->flags & is_deleted) && (rebuild_graph || (ent->expr && getVertex(graph, sh, ent, 0) != NULL))) {
                 GraphAddEdge(getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1), getVertex(graph, sh_vp, lookat(sh_vp, vp->row, vp->col), 1) ) ;
             }
+            // the text has the same error as the cells it uses
+            if (vp && vp->cellerror) cellerror = vp->cellerror == CELLREF ? CELLREF : CELLINVALID;
+
             if ( !vp || !vp->label)
                 return (NULL);
             p = scxmalloc( (size_t) (strlen(vp->label) + 1));

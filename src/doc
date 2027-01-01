@@ -1630,7 +1630,8 @@ Commands for handling cell content:
 
     @count({range})
     @count({range},{expr})
-        Count the values.
+        Count the values. Cells with a text are also counted, like COUNTA
+        in Excel. This is how it is exported to xlsx files.
         examples with optional {expr} argument:
             @count(D1:D20,@eqs(D1,"enero"))
 
@@ -2342,10 +2343,12 @@ Commands for handling cell content:
         Recalculates a formulas in all cells
 
     GETNUM {[COL][ROW]}
-        Get numeric value from cell and print to STDOUT
+        Get numeric value from cell and print to STDOUT. If the cell has an
+        error, ERROR or REF is printed.
 
     GETSTRING {[COL][ROW]}
-        Get text value from cell and print to STDOUT
+        Get text value from cell and print to STDOUT. If its formula has an
+        error, ERROR or REF is printed.
 
     GETEXP {[COL][ROW]}
         Get expression from cell and print to STDOUT
