@@ -44,6 +44,7 @@
  */
 
 #include <stdlib.h>
+#include <ctype.h>
 #include <string.h>
 #include "sheet.h"
 #include "file.h"
@@ -55,6 +56,8 @@
 #include "macros.h"
 #include "conf.h"
 #include "tui.h"
+
+extern struct session * session;
 #ifdef UNDO
 #include "undo.h"
 #endif
@@ -118,6 +121,64 @@ struct sheet * search_sheet(struct roman * doc, char * name) {
           if (! strcmp(name, sh->name)) return sh;
       }
       return NULL;
+}
+
+
+/**
+ * \brief Look for a reference to a sheet that does not exist, as {"Name"}!A0
+ * \details It is done before a command is read. If not, the reference would be to the current sheet
+ * \param[in] doc
+ * \param[in] command what is inside of a text is not considered
+ * \param[out] name where its name begins. It ends with a double quote
+ * \return length of its name. 0 if there is none
+ */
+int find_missing_sheet(struct roman * doc, const char * command, const char ** name) {
+    const char * s = command, * end;
+    while (*s != '\0') {
+        if (*s == '"') { // a text. its quotes have a backslash before
+            for (s++; *s != '\0' && *s != '"'; s++)
+                if (*s == '\\' && s[1] != '\0') s++;
+            if (*s != '\0') s++;
+            continue;
+        }
+        if (*s++ != '{') continue;
+        s += strspn(s, " ");
+        if (*s != '"' || (end = strchr(s + 1, '"')) == NULL) continue;
+        const char * after = end + 1 + strspn(end + 1, " ");
+        if (*after != '}') continue;
+        after += 1 + strspn(after + 1, " ");
+        if (*after != '!') continue;
+
+        int len = end - s - 1;
+        struct sheet * sh;
+        for (sh = doc->first_sh; sh != NULL; sh = sh->next)
+            if (sh->name != NULL && strlen(sh->name) == len && ! strncmp(sh->name, s + 1, len)) break;
+        if (sh == NULL && len) {
+            *name = s + 1;
+            return len;
+        }
+        s = after;
+    }
+    return 0;
+}
+
+
+/**
+ * \brief Show a message if a command has a reference to a sheet that does not exist
+ * \param[in] command
+ * \return 1 if it has one, and the command has to be ignored. 0 if not
+ */
+int refers_to_missing_sheet(const char * command) {
+    const char * name;
+    int len = find_missing_sheet(session->cur_doc, command, &name);
+    if (len) { // the name of the command is shown as in a file: in lowercase
+        char word[32] = "";
+        size_t i;
+        for (i = 0; i < sizeof(word) - 1 && isalpha((unsigned char) command[i]); i++) word[i] = tolower((unsigned char) command[i]);
+        command += i;
+        sc_error("Sheet \"%.*s\" does not exist: %s%.*s", len, name, word, (int) strcspn(command, "\n"), command);
+    }
+    return len > 0;
 }
 
 

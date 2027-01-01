@@ -1,5 +1,7 @@
 #include "sc.h"
 
+int find_missing_sheet(struct roman * doc, const char * command, const char ** name);
+int refers_to_missing_sheet(const char * command);
 struct sheet * search_sheet(struct roman * doc, char * name);
 struct sheet * new_sheet(struct roman * doc, char * name);
 int get_num_sheets(struct roman * doc);

@@ -19,6 +19,11 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 01/01/2027:
+            Formulas with a sheet that does not exist are not entered, and a message is shown. They were changed to the current sheet.
+            Fix crash when exporting to markdown with 79 columns or more.
+            Fix header of markdown files, when a range that does not start in the first row is exported.
+            Added test87
+
             Show a message if the script of @lua or of a trigger is not found. Issue #733.
             Fix the example of a Lua script, and add a README to examples/lua.
             Fix build without Lua.

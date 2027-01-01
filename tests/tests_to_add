@@ -84,3 +84,4 @@ test83: the interface cannot be enabled or disabled when sc-im is running. (need
 test84: dates entered as a text, and how they are shown. (needs python3)
 test85: numbers with symbols that have more than one byte. (needs python3)
 test86: Lua scripts that are not found, and the example of a script. (needs python3)
+test87: formulas with a sheet that does not exist, and markdown files with many columns. (needs python3)

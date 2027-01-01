@@ -59,6 +59,7 @@
 
 #include "../macros.h"
 #include "../sc.h"
+#include "../sheet.h"
 #include "../cmds/cmds.h"
 #include "../tui.h"
 #include "../conf.h"
@@ -446,7 +447,8 @@ static void import_xlsx_formula(int r, int c, const char * formula) {
     };
     char * strf = convert_xlsx_formula(formula, session->cur_doc->cur_sh->name, functions, sizeof(functions) / sizeof(functions[0]));
     // we send the formula to the interpreter and hope to resolve it!
-    import_number(r, c, strf);
+    const char * name;
+    import_number(r, c, find_missing_sheet(session->cur_doc, strf, &name) ? "@ref" : strf);
     scxfree(strf);
 }
 

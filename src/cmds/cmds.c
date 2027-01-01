@@ -1423,9 +1423,11 @@ void send_to_interp(wchar_t * oper) {
     line_reserve(size);
     wcstombs(line, oper, size);
 
-    linelim = 0;
-    yyparse();
-    linelim = -1;
+    if (! refers_to_missing_sheet(line)) {
+        linelim = 0;
+        yyparse();
+        linelim = -1;
+    }
     line[0]='\0';
     sheet_line = previous_line;
     // commented on 28/04/2021. EvalAll should be used only on certain occasions.

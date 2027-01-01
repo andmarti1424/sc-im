@@ -49,6 +49,7 @@
 #include <math.h>
 
 #include "sc.h"
+#include "sheet.h"     // for find_missing_sheet
 #include "macros.h"
 #include "cmds/cmds.h"
 #include "function.h"
@@ -748,10 +749,13 @@ double doston(char * s) {
  */
 double doevaluate(char * s) {
     if ( !s) return ((double)0);
+    const char * name;
+    int is_error = find_missing_sheet(session->cur_doc, s, &name);
     wchar_t cline [BUFFERSIZE];
     swprintf(cline, BUFFERSIZE, L"eval %s", s);
     send_to_interp(cline);
-    double d = eval_result;
+    double d = is_error ? 0 : eval_result; // if not, it would be the previous one
+    if (is_error) cellerror = CELLERROR;
     scxfree(s);
     return (double) d;
 }
@@ -1147,8 +1151,12 @@ char * dosevaluate(char * s) {
     char * p=NULL;
 
     wchar_t cline [BUFFERSIZE];
+    const char * name;
+    int is_error = find_missing_sheet(session->cur_doc, s, &name);
     swprintf(cline, BUFFERSIZE, L"seval %s", s);
+    seval_result = NULL; // it has the previous one if the formula is wrong
     send_to_interp(cline);
+    if (is_error) cellerror = CELLERROR;
 
     if(seval_result != NULL){
         p = scxmalloc(sizeof(char) * strlen(seval_result)+1);

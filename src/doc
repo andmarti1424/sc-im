@@ -1309,6 +1309,8 @@ Commands for handling cell content:
 
     In a range of other sheet, both ends are in the same one:
     {"Sheet2"}!A0:A4 is the same as {"Sheet2"}!A0:{"Sheet2"}!A4
+    If the sheet does not exist, a message is shown and the formula is not
+    entered. In a sc file, a sheet has to be created before it is used.
 
 ==============================================================================
 &MAPPING&

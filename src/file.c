@@ -1114,7 +1114,7 @@ sc_readfile_result readfile(char * fname, int eraseflg) {
         linelim = 0;
         nline++;
         sheet_line = is_sheet ? nline : 0;
-        if (line[0] != '#' && ! (is_sheet && is_line_after_last_row(line))) (void) yyparse();
+        if (line[0] != '#' && ! (is_sheet && is_line_after_last_row(line)) && ! refers_to_missing_sheet(line)) (void) yyparse();
     }
     sheet_line = 0;
     free(file_line);
@@ -1759,11 +1759,14 @@ int export_markdown(char * fname, int r0, int c0, int rn, int cn) {
     char num [FBUFLEN] = "";
     char text[FBUFLEN] = "";
     char formated_s[FBUFLEN] = "";
-    char dashline[FBUFLEN] = "";
     int res = -1;
     int align = 1;
     int dash_num;
     int rowfmt;
+    size_t dash_size = 2, dash_len = 0; // the line of the header has all the columns, no matter how many they are
+    for (col = c0; col <= cn; col++) dash_size += roman->cur_sh->fwidth[col] + 3;
+    char * dashline = scxmalloc(dash_size);
+    dashline[0] = '\0';
 
     for (row = r0; row <= rn; row++) {
         for (rowfmt=0; rowfmt < roman->cur_sh->row_format[row]; rowfmt++) {
@@ -1855,30 +1858,22 @@ int export_markdown(char * fname, int r0, int c0, int rn, int cn) {
 
                 // Make header border of dashes with alignment characters
                 // Column alignment is bases on cell alignments of first row
-                if (row == 0) {
-                    if (col == c0) strcat (dashline, "|");
-                    if (align == 0 || align == -1) {
-                        strcat (dashline, ":");
-                    } else {
-                        strcat (dashline, "-");
-                    }
-                    for (dash_num = 0; dash_num < roman->cur_sh->fwidth[col]; dash_num++) {
-                        strcat (dashline, "-");
-                    }
-                    if(align >= 0) {
-                        strcat (dashline, ":");
-                    } else {
-                        strcat (dashline, "-");
-                    }
-                    strcat (dashline, "|");
+                if (row == r0 && ! rowfmt) {
+                    if (col == c0) dashline[dash_len++] = '|';
+                    dashline[dash_len++] = align <= 0 ? ':' : '-';
+                    for (dash_num = 0; dash_num < roman->cur_sh->fwidth[col]; dash_num++) dashline[dash_len++] = '-';
+                    dashline[dash_len++] = align >= 0 ? ':' : '-';
+                    dashline[dash_len++] = '|';
+                    dashline[dash_len] = '\0';
                 }
 
             }
             fprintf(f," |\n");
         }
 
-        if (row == 0) (void) fprintf(f,"%s\n",dashline);
+        if (row == r0) (void) fprintf(f,"%s\n",dashline);
     }
+    scxfree(dashline);
 
     if (fname != NULL) {
         if (closefile(f, pid, 0) != 0) {
