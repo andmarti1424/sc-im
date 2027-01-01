@@ -121,6 +121,8 @@ struct roman {
                           */
     char ** colors;      /* lines of the file with colors. They are saved again. See keep_color_line() */
     int n_colors;
+    char * incomplete;   /* name of the file that was loaded, if it had more rows or columns than a sheet.
+                          * if not, NULL. It cannot be overwritten without "!" */
 };
 
 /* flag values for roman struct */

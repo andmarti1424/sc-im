@@ -182,6 +182,7 @@ void delete_doc(struct session * session, struct roman * doc) {
     }
     while (doc->n_colors > 0) free(doc->colors[--doc->n_colors]);
     free(doc->colors);
+    free(doc->incomplete);
     free(doc);
     return;
 }

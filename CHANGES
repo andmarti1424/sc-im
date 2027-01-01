@@ -19,6 +19,10 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 01/01/2027:
+            Do not overwrite a file that was not loaded completely, unless "!" is used: :w!, :wq! or :x!. Issue #908.
+            Fix :wq! It wrote a file with the name "!.sc", and it did not quit.
+            Added test82
+
             Show a warning if a file has more rows or columns than the ones that can be loaded. Issue #908.
             Load the 65536 rows of csv and markdown files. The last 30 were lost.
             Fix rows lost in csv and markdown files after one with 702 columns or more.

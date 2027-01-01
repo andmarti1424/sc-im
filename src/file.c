@@ -182,9 +182,14 @@ int fits_in_sheet(int row, int col, int max_rows) {
 
 /**
  * \brief Show a warning if the file that was loaded has more rows or columns than a sheet
+ * \details Its name is kept, so it is not overwritten by mistake. See savefile()
+ * \param[in] roman
+ * \param[in] fname
  * \return none
  */
-static void show_too_big() {
+static void show_too_big(struct roman * roman, const char * fname) {
+    if (too_big.rows || too_big.cols) roman->incomplete = strdup(fname);
+
     if (too_big.rows && too_big.cols)
         sc_error("Warning: the file has %d rows and %d columns, and just the first %d rows and %d columns were loaded",
             too_big.rows, too_big.cols, too_big.max_rows, ABSMAXCOLS);
@@ -483,7 +488,18 @@ int savefile() {
     } else
         strcpy(name, curfile);
 
+    int is_incomplete = doc->incomplete != NULL && ! strcmp(name, doc->incomplete);
+    if (is_incomplete && ! force_rewrite) {
+        sc_error("The file was not loaded completely. Use \"!\" to overwrite it, and lose the rest");
+        return -1;
+    }
+
     if (write_by_extension(name) < 0) return -1;
+
+    if (is_incomplete) { // what is loaded is now the whole file
+        free(doc->incomplete);
+        doc->incomplete = NULL;
+    }
 
     // the file is safe on disk. only now we can forget about the backups
 #ifdef AUTOBACKUP
@@ -956,6 +972,8 @@ sc_readfile_result readfile(char * fname, int eraseflg) {
     if (! strlen(fname)) return 0;
     roman->loading = 1;
     too_big.rows = too_big.cols = 0;
+    free(roman->incomplete);
+    roman->incomplete = NULL;
 
 #ifdef AUTOBACKUP
     // Check if curfile is set and backup exists..
@@ -1056,7 +1074,7 @@ sc_readfile_result readfile(char * fname, int eraseflg) {
             sc_info("\"%s\" is not a sc-im compatible file", fname);
         }
 
-        if (res >= 0) show_too_big();
+        if (res >= 0) show_too_big(roman, fname);
         roman->loading = 0;
         if (res < 0) return SC_READFILE_ERROR;
         set_doc_name(roman, fname);
@@ -1097,7 +1115,7 @@ sc_readfile_result readfile(char * fname, int eraseflg) {
     fclose(f);
     hold_external--;
     show_ignored();
-    show_too_big();
+    show_too_big(roman, save);
 
     roman->loading = 0;
     linelim = -1;

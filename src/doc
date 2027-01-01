@@ -399,7 +399,11 @@ Commands for handling cell content:
 
      <C-v>       Starts VISUAL MODE. See C-o and C-k commands in VISUAL MODE.
 
-     :w          Save the current spreadsheet.
+     :w          Save the current spreadsheet. If the file has more rows or
+                 columns than the ones that could be loaded, it is not saved:
+                 the other ones would be lost. Use ":w!" to do it anyway, or
+                 ":w {file}" to save it with other name. ":wq" and ":x" do the
+                 same.
      :w {file}   Save the current spreadsheet as {file}.
      :w! {file}  Save the current spreadsheet as {file}, forcing an overwrite
                  if {file} already exists.
@@ -429,8 +433,8 @@ Commands for handling cell content:
                  a cell.
 
                  A sheet can have up to 65536 rows and 702 columns. If the file
-                 has more, a warning says how many of them were loaded. If you
-                 save over that file, the other ones are lost.
+                 has more, a warning says how many of them were loaded, and
+                 that file is not overwritten unless "!" is used. See ":w".
 
      :load! {file}
                  Same as previous, but ignore changes done to the current
