@@ -50,7 +50,8 @@ aaa:bb\n\
 aaacbb\n\
 aaa:bb\n\
 aaa:bb\n\
-aaabb
+aaabb\n\
+ERROR
 "
 assert "echo -e '${CMD}' | $VALGRIND_CMD ../src/sc-im --nocurses --nodebug --quit_afterload 2>&1" $EXP
 #we check valgrind log
