@@ -1385,7 +1385,8 @@ Commands for handling cell content:
 
     Dates are internally stored in sc-im as numeric values, and they are
     displayed as dates if a date format is applied to the cells that store
-    them. You have 3 options for entering dates:
+    them. The header shows the whole date, as [2022-11-01], whatever the
+    format is. You have 3 options for entering dates:
 
     1. Dates can be entered as text and then converted to a numeric
     value with <C-d> or with the :datefmt command.
@@ -1396,6 +1397,9 @@ Commands for handling cell content:
             value of the cell using using locale's D_FMT format.
             After conversion, the same format is applied automatically to the
             cell so that the value is displayed as a date.
+            Other dates are also converted, if they cannot be confused:
+            2020-03-01, 2020/3/1, 01 Mar 2020, 01-Mar-2020, Mar 1, 2020 and
+            Mar 2020. The names of the months are the ones of your locale.
             You can then change the date format with :format command or
             just leave it as it is with the current locale D_FMT format.
 
@@ -1426,9 +1430,15 @@ Commands for handling cell content:
             NOTE: Take note here that if you edit the date with the 'E' command,
             sc-im will nevertheless convert the date using locale's D_FMT format
             and not the one you used with datefmt. The one of the cell is also
-            used, but just if they can not be confused, as '2001-09-08'.
+            used, but just if they can not be confused, as '2001-09-08', or
+            'Dec 2022' in a cell with the format "d%b %Y".
             You will need to reapply :datefmt "%d/%m/%Y" or whatever format
             you used earlier to reapply the format after the modification.
+
+        Note that :datefmt and :format are different. :datefmt says how the
+        text has to be read, to get its date. :format just says how the value
+        of the cell is shown. That is why a date needs a 'd' at the beginning
+        in :format, and not in :datefmt.
 
     2. You can also enter dates using the @date and @dts functions.
     Example:            \"@date(@dts(2015, 23, 2), "%d/%m/%Y")

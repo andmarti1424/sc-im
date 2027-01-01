@@ -248,7 +248,7 @@ void do_normalmode(struct block * buf) {
                 sc_error("Locked cells encountered. Nothing changed");
                 return;
             }
-            dateformat(sh, lookat(sh, r, c), lookat(sh, rf, cf), f);
+            dateformat(sh, lookat(sh, r, c), lookat(sh, rf, cf), f, 1);
             ui_update(TRUE);
             break;
         #else

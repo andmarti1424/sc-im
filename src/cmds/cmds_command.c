@@ -190,6 +190,29 @@ L"x",
 };
 
 /**
+ * \brief Check the format that :format or :datefmt receive, and show a message if it is wrong
+ * \param[in] arg what was written after the command
+ * \param[in] needs_d 1 if the format of a date has to start with d
+ * \return 1 if it can be used. 0 if not
+ */
+static int is_valid_format(const wchar_t * arg, int needs_d) {
+    while (*arg == L' ') arg++;
+    int quoted = wcschr(arg, L'"') != NULL;
+    const wchar_t * fmt = *arg == L'"' ? arg + 1 : arg;
+    int len = wcscspn(fmt, L"\""), no_d = 0, i;
+
+    // %B is for a date. in the format of a number % has no letter next to it, and there are digits
+    if (needs_d && *fmt != L'd' && wcspbrk(fmt, L"#0") == NULL)
+        for (i = 0; i + 1 < len; i++)
+            if (fmt[i] == L'%' && iswalpha(fmt[i+1])) no_d = 1;
+
+    if (! quoted) sc_error("The format has to be between quotes: \"%s%.*ls\". Nothing changed", no_d ? "d" : "", len, fmt);
+    else if (no_d) sc_error("Date formats start with \"d\": \"d%.*ls\". Nothing changed", len, fmt);
+    return quoted && ! no_d;
+}
+
+
+/**
  * \brief TODO Document do_commandmode()
  *
  * \param[in] sb
@@ -558,7 +581,8 @@ void do_commandmode(struct block * sb) {
                 swprintf(interp_line, BUFFERSIZE, L"datefmt %s%d:", coltoa(c), r);
                 swprintf(interp_line + wcslen(interp_line), BUFFERSIZE - wcslen(interp_line), L"%s%d %ls", coltoa(cf), rf, cline);
                 send_to_interp(interp_line);
-            }
+            } else
+                is_valid_format(&inputline[7], 0);
 
         } else if ( ! wcsncmp(inputline, L"sort ", 5) ) {
             wcscpy(interp_line, inputline);
@@ -814,7 +838,7 @@ void do_commandmode(struct block * sb) {
 
             if (any_locked_cells(sh, r, c, rf, cf)) {
                 sc_error("Locked cells encountered. Nothing changed");
-            } else {
+            } else if (is_valid_format(&inputline[7], 1)) {
                 int l = wcslen(interp_line);
                 swprintf(interp_line + l, BUFFERSIZE - l, L"%ls", inputline);
                 del_range_wchars(interp_line, l, l + 5);

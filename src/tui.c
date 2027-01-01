@@ -1133,17 +1133,6 @@ int ui_show_content(WINDOW * win, int nb_mobile_rows, int nb_mobile_cols) {
 void ui_add_cell_detail(char * d, struct ent * p1) {
     if ( ! p1 ) return;
 
-    /* show date if date value
-    if (p1->format && p1->format[0] == 'd') {    // date format
-        strcat(d, "[");
-        time_t v = (time_t) p1->v;
-        char dvalue[FBUFLEN] = "";
-        strftime(dvalue, sizeof(char) * FBUFLEN, p1->format+1, localtime(&v));
-        strcat(d, dvalue);
-        strcat(d, "] ");
-    }
-    */
-
     /* string expressions
     if (p1->expr && (p1->flags & is_strexpr)) {
         if (p1->flags & is_label)
@@ -1174,7 +1163,11 @@ void ui_add_cell_detail(char * d, struct ent * p1) {
         /* has value or num expr */
         if ( ( ! (p1->expr) ) || ( p1->flags & is_strexpr ) ) {
             sprintf(d + strlen(d), "%c", '[');
-            (void) sprintf(d + strlen(d), "%.15g", p1->v);
+            struct tm * tm = p1->format && p1->format[0] == 'd' ? value_to_tm(p1->v) : NULL;
+            if (tm != NULL) // the whole date, as its format can show just a part of it
+                format_date(d + strlen(d), 50, tm->tm_sec ? "%Y-%m-%d %H:%M:%S" : tm->tm_hour || tm->tm_min ? "%Y-%m-%d %H:%M" : "%Y-%m-%d", p1->v);
+            else
+                (void) sprintf(d + strlen(d), "%.15g", p1->v);
             sprintf(d + strlen(d), "%c", ']');
         }
     }

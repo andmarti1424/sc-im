@@ -530,13 +530,13 @@ command:
     |    S_DATEFMT var_or_range STRING {
                                             struct roman * roman = session->cur_doc;
                                             struct sheet * sh = roman->cur_sh;
-                                            dateformat(sh, $2.left.vp, $2.right.vp, $3);
+                                            dateformat(sh, $2.left.vp, $2.right.vp, $3, 0);
                                             scxfree($3);
                                        }
     |    S_DATEFMT STRING            {
                                        struct roman * roman = session->cur_doc;
                                        struct sheet * sh = roman->cur_sh;
-                                       dateformat(sh, lookat(sh, sh->currow, sh->curcol), lookat(sh, sh->currow, sh->curcol), $2);
+                                       dateformat(sh, lookat(sh, sh->currow, sh->curcol), lookat(sh, sh->currow, sh->curcol), $2, 0);
                                        scxfree($2); }
 /* to be sc compatible */
     |    S_HIDE COL                  { hide_col($2, 1); }        // hide de una unica columna

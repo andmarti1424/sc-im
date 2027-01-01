@@ -19,6 +19,12 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 01/01/2027:
+            Dates can be edited as they are shown, if they have the name of the month or no day: Dec 2022. Issue #769.
+            C-d also converts dates that cannot be confused, as 01 Mar 2020, Mar 2020, 2020-03-01 or 2020/3/1.
+            Show the whole date in the header, and not the number of seconds.
+            Show a message if the format of a date does not start with "d" in :format, or if it is not between quotes.
+            Added test84
+
             Fix crash with :set nocurses, or with "set curses" in a script. They are ignored if sc-im is already running.
             Fix warnings of the compiler with -O2.
             Added test83

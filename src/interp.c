@@ -1808,6 +1808,44 @@ static char date_order(const char * fmt) {
 
 
 /**
+ * \brief Check if the dates of a format cannot be confused with other ones: Dec 2022, 05 Dec 2022 or 12/2022
+ * \param[in] fmt
+ * \return 1 if it has a year and the name of the month, or a year and a month but not a day. 0 if not
+ */
+static int is_clear_format(const char * fmt) {
+    int year = 0, month = 0, name = 0, day = 0;
+    for (; *fmt != '\0'; fmt++) {
+        if (*fmt != '%' || *++fmt == '\0') continue;
+        if (*fmt == '-' && *++fmt == '\0') break;
+        if (strchr("yY", *fmt)) year = 1;
+        else if (*fmt == 'm') month = 1;
+        else if (strchr("bBh", *fmt)) name = 1;
+        else if (strchr("deDFxcj", *fmt)) day = 1;
+    }
+    return year && (name || (month && ! day));
+}
+
+
+/**
+ * \brief Read a date that is not written as in the locale, but that cannot be confused
+ * \param[in] text
+ * \param[out] value
+ * \param[out] fmt format to show it. It is just changed if the text has no day
+ * \return 1 if it is a date. 0 otherwise
+ */
+static int clear_text_to_date(const char * text, double * value, const char ** fmt) {
+    // the year needs 4 digits, if it is not after the day and the name of the month: Mar 20 could be a day
+    static const char * formats[] = { "%Y-%m-%d", "%Y/%m/%d", "%d %b %Y", "%d %b %y", "%d-%b-%Y", "%d-%b-%y", "%b %d, %Y", "%b %d %Y" };
+    size_t i;
+    for (i = 0; i < sizeof(formats) / sizeof(formats[0]); i++)
+        if (read_date(text, formats[i], value)) return 1;
+    if (! read_date(text, "%b %Y", value)) return 0;
+    *fmt = "%b %Y";
+    return 1;
+}
+
+
+/**
  * \brief Read the date that was entered as a text in a cell that already has a date format
  * \details The D_FMT format of the locale is used. The one of the cell is used too, but just if they can not be
  * confused. If not, 08/09/2001 and 25/12/2001 could be read in a different way in the same column.
@@ -1824,7 +1862,7 @@ static int entered_date(const char * text, const char * cell_fmt, double * value
 #endif
     if (text_to_date(text, *fmt, value)) return 1;
     char order = date_order(cell_fmt);
-    return (order == 'y' || (order && order == date_order(*fmt))) && text_to_date(text, cell_fmt, value);
+    return (order == 'y' || (order && order == date_order(*fmt)) || is_clear_format(cell_fmt)) && text_to_date(text, cell_fmt, value);
 }
 
 
@@ -3124,9 +3162,10 @@ void edits(struct sheet * sh, int row, int col, int saveinfile) {
  * \param[in] v1
  * \param[in] v2
  * \param[in] fmt
+ * \param[in] others 1 to read also other dates that cannot be confused, as 01 Mar 2020 or 2020-03-01
  * \return none
  */
-int dateformat(struct sheet * sh, struct ent *v1, struct ent *v2, char * fmt) {
+int dateformat(struct sheet * sh, struct ent *v1, struct ent *v2, char * fmt, int others) {
     if ( ! fmt || *fmt == '\0') return -1;
 
     int r, c;
@@ -3154,7 +3193,8 @@ int dateformat(struct sheet * sh, struct ent *v1, struct ent *v2, char * fmt) {
             if (locked_cell(sh, n->row, n->col) || ! (n)->label || n->label[0] == '\0') continue;
 
             double date;
-            if (! text_to_date(n->label, fmt, &date)) {
+            const char * shown = fmt;
+            if (! text_to_date(n->label, fmt, &date) && ! (others && clear_text_to_date(n->label, &date, &shown))) {
                 sc_error("%s: %.40s is not a date (%s). Nothing changed", v_name(r, c), n->label, fmt);
                 continue;
             }
@@ -3174,9 +3214,9 @@ int dateformat(struct sheet * sh, struct ent *v1, struct ent *v2, char * fmt) {
 
             // agrego formato de fecha
             n->format = 0;
-            char * s = scxmalloc((unsigned)(strlen(fmt)+2));
+            char * s = scxmalloc((unsigned)(strlen(shown)+2));
             sprintf(s, "%c", 'd');
-            strcat(s, fmt);
+            strcat(s, shown);
             n->format = s;
         }
     }
