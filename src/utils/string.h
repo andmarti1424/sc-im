@@ -68,4 +68,7 @@ char * str_replace ( const char * string, const char * substr, const char * repl
 void unescape_quotes(char * str);
 void uppercase(char * sPtr);
 int sc_isprint(int d);
+int char_width(wchar_t c);
+int text_to_wide(const char * s, wchar_t * out, size_t size);
+int text_width(const char * s);
 int count_width_widestring(const wchar_t * s, int p);

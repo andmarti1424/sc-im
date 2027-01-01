@@ -249,7 +249,7 @@ int save_plain(FILE * fout, int r0, int c0, int rn, int cn) {
                         } else if (res == -1) {
                             sprintf(num, "%.*f", roman->cur_sh->precision[col], p->v);
                         }
-                        test_width = strlen(num);
+                        test_width = text_width(num);
                         if (cell_has_text(p)) { // text and number
                             size_t len = mbstowcs(out, p->label, FBUFLEN - 1);
                             out[FBUFLEN - 1] = L'\0';

@@ -1196,7 +1196,7 @@ void ui_show_celldetails() {
 #endif
         char * file_name = rom->name == NULL ? "[No Name]" : rom->name;
         mvwprintw(input_win, 0, il_pos, "%s:", file_name);
-        il_pos += strlen(file_name) + 1;
+        il_pos += text_width(file_name) + 1;
 
         // show sheets
         struct sheet * sh;
@@ -1213,7 +1213,7 @@ void ui_show_celldetails() {
                 if (get_conf_int("show_cursor")) mvwprintw(input_win, 0, il_pos++, " ");
             }
             mvwprintw(input_win, 0, il_pos, "{%s}", sh->name);
-            il_pos += strlen(sh->name) + 2;
+            il_pos += text_width(sh->name) + 2;
         }
         mvwprintw(input_win, 0, il_pos, "  ");
         il_pos += 2;
@@ -1225,7 +1225,7 @@ void ui_show_celldetails() {
 #endif
     sprintf(head, "%s%d ", coltoa(sh->curcol), sh->currow);
     mvwprintw(input_win, 0, il_pos, "%s", head);
-    il_pos += strlen(head);
+    il_pos += text_width(head);
 
     // show the current cell's format
 #ifdef USECOLORS
@@ -1246,7 +1246,7 @@ void ui_show_celldetails() {
     else
         sprintf(head + strlen(head), "(%d %d %d) ", sh->fwidth[sh->curcol], sh->precision[sh->curcol], sh->realfmt[sh->curcol]);
     mvwprintw(input_win, 0, il_pos, "%s", head);
-    il_pos += strlen(head);
+    il_pos += text_width(head);
 
     // show expr
 #ifdef USECOLORS
@@ -1258,7 +1258,7 @@ void ui_show_celldetails() {
         linelim = -1;
         sprintf(head, "[%.*s] ", FBUFLEN-4, line);
         mvwprintw(input_win, 0, il_pos, "%s", head);
-        il_pos += strlen(head);
+        il_pos += text_width(head);
     }
     // add cell content to head string
     head[0] = '\0';

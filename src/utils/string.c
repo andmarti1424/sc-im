@@ -534,6 +534,52 @@ int sc_isprint(int d) {
 }
 
 /**
+ * \brief Get the number of columns that a character uses in the screen
+ * \param[in] c
+ * \return number of columns. 1 if it cannot be printed
+ */
+int char_width(wchar_t c) {
+    int width = wcwidth(c);
+    return width < 0 ? 1 : width;
+}
+
+
+/**
+ * \brief Convert a text to wide characters
+ * \details If it is not valid in the current locale, the bytes that are not ascii are shown as ?
+ * \param[in] s
+ * \param[out] out
+ * \param[in] size of out, in characters. What does not fit is cut
+ * \return number of columns that it uses in the screen
+ */
+int text_to_wide(const char * s, wchar_t * out, size_t size) {
+    size_t i, len = mbstowcs(out, s, size - 1);
+    int width = 0;
+    if (len == (size_t) -1) {
+        for (len = 0; s[len] != '\0' && len < size - 1; len++) out[len] = (unsigned char) s[len] < 128 ? s[len] : L'?';
+    }
+    out[len] = L'\0';
+    for (i = 0; i < len; i++) width += char_width(out[i]);
+    return width;
+}
+
+
+/**
+ * \brief Get the number of columns that a text uses in the screen
+ * \details It is not its number of bytes: the ones of €100 are 6, and it uses 4 columns
+ * \param[in] s
+ * \return number of columns
+ */
+int text_width(const char * s) {
+    size_t size = strlen(s) + 1;
+    wchar_t * wide = malloc(size * sizeof(wchar_t));
+    int width = text_to_wide(s, wide, size);
+    free(wide);
+    return width;
+}
+
+
+/**
  * \brief Return the number of wide chars of wchar_t * s string. Needed to
  * fill p column positions.
  *

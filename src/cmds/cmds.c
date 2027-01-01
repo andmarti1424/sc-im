@@ -2151,8 +2151,9 @@ void auto_fit(struct sheet * sh, int ci, int cf, int min) {
                 }
                 if (p->flags & is_valid) {
                     if (is_date) format_date(field, sizeof(field), p->format + 1, p->v);
+                    else if (p->format) format(p->format, sh->precision[c], p->v, field, sizeof(field));
                     else sprintf(field, "%.*f", sh->precision[c], p->v);
-                    sum += strlen(field);
+                    sum += text_width(field);
                 }
                 if (sum > sh->fwidth[c] && sum < SC_DISPLAY_COLS)
                     sh->fwidth[c] = sum;
@@ -2938,7 +2939,8 @@ int calc_mobile_cols(struct sheet * sh, int *last_p) {
  * \return number of rows
  */
 static int align_lines(const wchar_t * text, const char * num, int col_width, int align, int padding, int cut, wchar_t * out) {
-    int rows = 0, len = 0, num_len = strlen(num), num_done = ! num_len;
+    wchar_t wnum[FBUFLEN];
+    int rows = 0, len = 0, num_len = text_to_wide(num, wnum, FBUFLEN), num_done = ! num_len;
     int width = col_width - padding;
 
     while (1) {
@@ -2956,7 +2958,7 @@ static int align_lines(const wchar_t * text, const char * num, int col_width, in
                 for (i = 0; i < padding + spaces; i++) out[len++] = L' ';
                 for (i = 0; i < n; i++) out[len++] = text[i];
                 for (i = spaces + w; i < width - (with_num ? num_len : 0); i++) out[len++] = L' ';
-                for (i = 0; with_num && i < num_len; i++) out[len++] = num[i];
+                for (i = 0; with_num && wnum[i] != L'\0'; i++) out[len++] = wnum[i];
             }
             if (with_num) num_done = 1;
             rows++;
@@ -2969,11 +2971,13 @@ static int align_lines(const wchar_t * text, const char * num, int col_width, in
 
     // there was no place for the number next to the last line
     if (! num_done) {
-        int i, n = num_len > width ? width : num_len;
+        int i, n = num_len;
+        const wchar_t * from = wnum; // the beginning is cut if it does not fit
+        while (n > width && *from != L'\0') n -= char_width(*from++);
         rows++;
         if (out != NULL && len + col_width < FBUFLEN) {
             for (i = 0; i < col_width - n; i++) out[len++] = L' ';
-            for (i = num_len - n; i < num_len; i++) out[len++] = num[i];
+            while (*from != L'\0') out[len++] = *from++;
         }
     }
     if (out != NULL) out[len] = L'\0';
@@ -2999,7 +3003,8 @@ static int align_lines(const wchar_t * text, const char * num, int col_width, in
  */
 void pad_and_align (char * str_value, char * numeric_value, int col_width, int align, int padding, wchar_t * str_out, int rowfmt) {
     int str_len  = 0;
-    int num_len  = strlen(numeric_value);
+    wchar_t wcs_number[FBUFLEN];
+    int num_len  = text_to_wide(numeric_value, wcs_number, FBUFLEN);
     str_out[0] = L'\0';
 
     wchar_t wcs_value[BUFFERSIZE] = { L'\0' };
@@ -3092,9 +3097,12 @@ void pad_and_align (char * str_value, char * numeric_value, int col_width, int a
     // add number
     int fill_with_number = col_width - str_len - padding;
     if (num_len && num_len >= fill_with_number) {
-        swprintf(str_out + wcslen(str_out), BUFFERSIZE - wcslen(str_out), L"%.*s", fill_with_number, & numeric_value[num_len - fill_with_number]);
+        const wchar_t * from = wcs_number; // the beginning is cut if it does not fit
+        while (num_len > fill_with_number && *from != L'\0') num_len -= char_width(*from++);
+        while (num_len++ < fill_with_number) add_wchar(str_out, L' ', wcslen(str_out)); // half of a wide character
+        swprintf(str_out + wcslen(str_out), BUFFERSIZE - wcslen(str_out), L"%ls", from);
     } else if (num_len) {
-        swprintf(str_out + wcslen(str_out), BUFFERSIZE - wcslen(str_out), L"%s", numeric_value);
+        swprintf(str_out + wcslen(str_out), BUFFERSIZE - wcslen(str_out), L"%ls", wcs_number);
     }
 
     // Similar condition to max width '*' condition above, but just trims instead

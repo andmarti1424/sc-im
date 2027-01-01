@@ -19,6 +19,12 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 01/01/2027:
+            Fix numbers with symbols as € or ¥ in their format: they were not aligned to the right, or were shown as *****. Issue #891.
+            Fix spaces in the header if there are symbols or accents in the format, or in the name of the file or the sheet.
+            Fix numbers with symbols copied to the clipboard from cells with several lines.
+            Auto-resize of columns (aa) uses the numbers as they are shown, with their format.
+            Added test85
+
             Dates can be edited as they are shown, if they have the name of the month or no day: Dec 2022. Issue #769.
             C-d also converts dates that cannot be confused, as 01 Mar 2020, Mar 2020, 2020-03-01 or 2020/3/1.
             Show the whole date in the header, and not the number of seconds.
