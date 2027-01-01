@@ -243,6 +243,7 @@ double dolookup(struct sheet * sh, struct ent * ent, struct sheet * range_sh, st
     double v, ret = (double) 0;
     int r, c;
     struct ent * p = (struct ent *) 0;
+    int cellerr = cellerror; // the one of the rest of the formula
     int incr, incc, fndr, fndc;
     char * s;
 
@@ -296,6 +297,7 @@ double dolookup(struct sheet * sh, struct ent * ent, struct sheet * range_sh, st
             ret = p->v;
         if (s != NULL) scxfree(s);
     }
+    if (! cellerror) cellerror = cellerr;
     return ret;
 }
 
@@ -324,7 +326,7 @@ static int has_number_or_error(struct ent * p) {
 double docount(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct enode * e) {
     int v;
     int r, c;
-    int cellerr = CELLOK;
+    int cellerr = cellerror; // the one of the rest of the formula
     struct ent *p;
 
     v = 0;
@@ -360,7 +362,7 @@ double docount(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct
 double dosum(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct enode * e) {
     double v;
     int r, c;
-    int cellerr = CELLOK;
+    int cellerr = cellerror; // the one of the rest of the formula
     struct ent * p;
 
     v = (double)0;
@@ -394,7 +396,7 @@ double dosum(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct e
 double doprod(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct enode * e) {
     double v;
     int r, c;
-    int cellerr = CELLOK;
+    int cellerr = cellerror; // the one of the rest of the formula
     struct ent * p;
 
     v = 1;
@@ -429,7 +431,7 @@ double doavg(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct e
     double v;
     int r, c;
     int count;
-    int cellerr = CELLOK;
+    int cellerr = cellerror; // the one of the rest of the formula
     struct ent * p;
 
     v = (double) 0;
@@ -469,7 +471,7 @@ double dostddev(struct sheet * sh, int minr, int minc, int maxr, int maxc, struc
     double lp, rp, v, nd;
     int r, c;
     int n;
-    int cellerr = CELLOK;
+    int cellerr = cellerror; // the one of the rest of the formula
     struct ent * p;
 
     n = 0;
@@ -512,7 +514,7 @@ double domax(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct e
     double v = (double) 0;
     int r, c;
     int count;
-    int cellerr = CELLOK;
+    int cellerr = cellerror; // the one of the rest of the formula
     struct ent * p;
 
     count = 0;
@@ -555,7 +557,7 @@ double domin(struct sheet * sh, int minr, int minc, int maxr, int maxc, struct e
     double v = (double)0;
     int r, c;
     int count;
-    int cellerr = CELLOK;
+    int cellerr = cellerror; // the one of the rest of the formula
     struct ent * p;
 
     count = 0;
@@ -827,7 +829,6 @@ double dolmax(struct sheet * sh, struct ent * e, struct enode * ep) {
     struct enode * p;
     double v;
 
-    cellerror = CELLOK;
     for (p = ep; p; p = p->e.o.left) {
         v = eval(sh, e, p->e.o.right, 1);
         if ( !count || v > maxval) {
@@ -852,7 +853,6 @@ double dolmin(struct sheet * sh, struct ent * e, struct enode * ep) {
     struct enode * p;
     double v;
 
-    cellerror = CELLOK;
     for (p = ep; p; p = p->e.o.left) {
         v = eval(sh, e, p->e.o.right, 1);
         if ( !count || v < minval) {

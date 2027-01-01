@@ -19,6 +19,18 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 01/01/2027:
+            Show a warning if a file has more rows or columns than the ones that can be loaded. Issue #908.
+            Load the 65536 rows of csv and markdown files. The last 30 were lost.
+            Fix rows lost in csv and markdown files after one with 702 columns or more.
+            Fix cells overwritten when loading xlsx and sc files with too many columns or rows.
+            Fix endless loop when loading a xls file with 65536 rows.
+            Fix crash when deleting a row if the last one of the table is used.
+            Fix error lost in formulas like A0+@sum(A1:A2), if A0 has an error.
+            Fix @sum(A0:A2,A0>6) and the other functions with a condition, if the first cell has an error.
+            Export cells with an error to xlsx as #VALUE! or #REF!, and import formulas that have errors of Excel.
+            Fix wrong colors in xlsx files, in cells with custom colors or with just one color set.
+            Added test80 and test81
+
             Errors of the cells are not lost in the texts that use them: A0#"x" shows ERROR if A0 has an error.
             Sheets that showed a text calculated from an error show ERROR or REF now.
             Show ERROR in the screen in all the cells that depend on an error. Some, like @sum(A0:A2), showed a number.

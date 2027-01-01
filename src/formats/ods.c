@@ -56,6 +56,7 @@
 #include "../tui.h"
 #include "../cmds/cmds.h"
 #include "../sc.h"
+#include "../file.h"
 #include "../utils/string.h"
 #endif
 
@@ -155,6 +156,12 @@ int open_ods(char * fname, char * encoding) {
             while (child_node != NULL) {
                c++;
                if ((value_type = (char *) xmlGetProp(child_node, (xmlChar *) "value-type")) == NULL) { child_node = child_node->next; continue; };
+               // the first row is removed after the load, so there is one less
+               if (! fits_in_sheet(r, c + 1, MAXROWS - 1)) {
+                   xmlFree(value_type);
+                   child_node = child_node->next;
+                   continue;
+               }
                // each of these is table-cell (a column)
 
                strtype = value_type; // type

@@ -52,6 +52,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
+#include <ctype.h>   // for isalpha, isalnum
 #include <string.h>
 #include <unistd.h>
 #include <wchar.h>
@@ -141,6 +142,7 @@ void erasedb(struct sheet * sheet, int _free) {
 
 int sheet_line = 0;                     // see sheet_line in file.h
 static int loading_rc = 0;              // the next file that is read is the configuration one
+static struct { int rows, cols, max_rows; } too_big; // size of the file that is loaded, if it does not fit in a sheet
 static struct {
     int count;                          // commands and options of the sheet that were ignored
     int line;                           // the first one of them. a command is shown before an option
@@ -159,6 +161,61 @@ void ignore_in_sheet(const char * name, int is_command) {
     ignored.line = sheet_line;
     ignored.is_command = is_command;
     snprintf(ignored.name, sizeof(ignored.name), "%s", name);
+}
+
+
+/**
+ * \brief Check if a cell of the file that is loaded can be in a sheet
+ * \details If not, a warning is shown at the end of the load. It has to be called just for cells that have something
+ * \param[in] row number of row in the file. 1 is the first one
+ * \param[in] col number of column in the file. 1 is the first one
+ * \param[in] max_rows number of rows that can be loaded
+ * \return 1 if it can be loaded. 0 if not
+ */
+int fits_in_sheet(int row, int col, int max_rows) {
+    if (row > max_rows && row > too_big.rows) too_big.rows = row;
+    if (col > ABSMAXCOLS && col > too_big.cols) too_big.cols = col;
+    too_big.max_rows = max_rows;
+    return row <= max_rows && col <= ABSMAXCOLS;
+}
+
+
+/**
+ * \brief Show a warning if the file that was loaded has more rows or columns than a sheet
+ * \return none
+ */
+static void show_too_big() {
+    if (too_big.rows && too_big.cols)
+        sc_error("Warning: the file has %d rows and %d columns, and just the first %d rows and %d columns were loaded",
+            too_big.rows, too_big.cols, too_big.max_rows, ABSMAXCOLS);
+    else if (too_big.rows)
+        sc_error("Warning: the file has %d rows, and just the first %d were loaded", too_big.rows, too_big.max_rows);
+    else if (too_big.cols)
+        sc_error("Warning: the file has %d columns, and just the first %d were loaded", too_big.cols, ABSMAXCOLS);
+}
+
+
+/**
+ * \brief Check if a line of a sc file is about a cell that is after the last row that a sheet can have
+ * \details The file could have been written by a sc-im compiled with other MAXROWS
+ * \param[in] s line of the file, as: let A70000 = 5
+ * \return 1 if the line has to be ignored
+ */
+static int is_line_after_last_row(const char * s) {
+    size_t command = strspn(s, "abcdefghijklmnopqrstuvwxyz");
+    const char * cell = s + command + strspn(s + command, " ");
+    size_t letters = 0;
+    while (isalpha((unsigned char) cell[letters])) letters++;
+    size_t digits = strspn(cell + letters, "0123456789");
+    if (! command || s[command] != ' ' || letters < 1 || letters > 2 || digits < 1 || digits > 9) return 0;
+    if (isalnum((unsigned char) cell[letters + digits]) || cell[letters + digits] == '_') return 0;
+
+    int row = atoi(cell + letters);
+    if (row < MAXROWS) return 0;
+    // just these ones have the content of a cell
+    if (! strncmp(s, "let ", 4) || ! strncmp(s, "label ", 6) || ! strncmp(s, "leftstring ", 11) || ! strncmp(s, "rightstring ", 12))
+        fits_in_sheet(row + 1, 1, MAXROWS);
+    return 1;
 }
 
 
@@ -898,6 +955,7 @@ sc_readfile_result readfile(char * fname, int eraseflg) {
     char * curfile = roman->name;
     if (! strlen(fname)) return 0;
     roman->loading = 1;
+    too_big.rows = too_big.cols = 0;
 
 #ifdef AUTOBACKUP
     // Check if curfile is set and backup exists..
@@ -998,6 +1056,7 @@ sc_readfile_result readfile(char * fname, int eraseflg) {
             sc_info("\"%s\" is not a sc-im compatible file", fname);
         }
 
+        if (res >= 0) show_too_big();
         roman->loading = 0;
         if (res < 0) return SC_READFILE_ERROR;
         set_doc_name(roman, fname);
@@ -1031,13 +1090,14 @@ sc_readfile_result readfile(char * fname, int eraseflg) {
         linelim = 0;
         nline++;
         sheet_line = is_sheet ? nline : 0;
-        if (line[0] != '#') (void) yyparse();
+        if (line[0] != '#' && ! (is_sheet && is_line_after_last_row(line))) (void) yyparse();
     }
     sheet_line = 0;
     free(file_line);
     fclose(f);
     hold_external--;
     show_ignored();
+    show_too_big();
 
     roman->loading = 0;
     linelim = -1;
@@ -1331,10 +1391,9 @@ int import_csv(char * fname, char d) {
         char * pos = line_in;
         c = 0;
         while (*pos != '\0') {
-            if (r > MAXROWS - GROWAMT - 1 || c > ABSMAXCOLS - 1) break;
             char * field = next_csv_field(&pos, d);
 
-            if (*field != '\0') {
+            if (*field != '\0' && fits_in_sheet(r + 1, c + 1, MAXROWS)) {
                 if (isnumeric(field) && ! get_conf_int("import_delimited_to_text")) import_number(r, c, field);
                 else import_text(r, c, field);
             }
@@ -1342,13 +1401,12 @@ int import_csv(char * fname, char d) {
         }
 
         r++;
-        if (r > MAXROWS - GROWAMT - 1 || c > ABSMAXCOLS - 1) break;
     }
     free(line_in);
-    roman->cur_sh->maxrow = r-1;
-    roman->cur_sh->maxcol = cf-1;
+    roman->cur_sh->maxrow = (r > MAXROWS ? MAXROWS : r) - 1;
+    roman->cur_sh->maxcol = (cf > ABSMAXCOLS ? ABSMAXCOLS : cf) - 1;
 
-    auto_fit(roman->cur_sh, 0, roman->cur_sh->maxcols, DEFWIDTH);
+    auto_fit(roman->cur_sh, 0, roman->cur_sh->maxcols - 1, DEFWIDTH);
 
     fclose(f);
 
@@ -1420,8 +1478,7 @@ int import_markdown(char * fname) {
             token = xstrtok(line_in_head, delim);
             c = 0;
 
-            while( token != NULL ) {
-                if (r > MAXROWS - GROWAMT - 1 || c > ABSMAXCOLS - 1) break;
+            while (token != NULL && c < ABSMAXCOLS) {
                 clean_carrier(token);
                 token = ltrim(token, ' ');
                 token = rtrim(token, ' ');
@@ -1454,8 +1511,6 @@ int import_markdown(char * fname) {
             c = 0;
 
             while( token != NULL ) {
-                if (r > MAXROWS - GROWAMT - 1 || c > ABSMAXCOLS - 1) break;
-
                 if(r == 0){
                     rownr = r;
                 }
@@ -1480,7 +1535,7 @@ int import_markdown(char * fname) {
                     swprintf(line_interp, BUFFERSIZE, L"label %s%d=\"%s\"", coltoa(c), rownr, st);
                 }
                 //wide char
-                if (strlen(st)){
+                if (strlen(st) && fits_in_sheet(rownr + 1, c + 1, MAXROWS)) {
                     send_to_interp(line_interp);
 
                     if(r>0){
@@ -1504,14 +1559,12 @@ int import_markdown(char * fname) {
             }
         }
 
-        roman->cur_sh->maxcol = cf-1;
         r++;
-        if (r > MAXROWS - GROWAMT - 1 || c > ABSMAXCOLS - 1) break;
     }
-    roman->cur_sh->maxrow = r-1;
-    roman->cur_sh->maxcol = cf-1;
+    roman->cur_sh->maxrow = (r > MAXROWS ? MAXROWS : r) - 1;
+    roman->cur_sh->maxcol = (cf > ABSMAXCOLS ? ABSMAXCOLS : cf) - 1;
 
-    auto_fit(roman->cur_sh, 0, roman->cur_sh->maxcols, DEFWIDTH);
+    auto_fit(roman->cur_sh, 0, roman->cur_sh->maxcols - 1, DEFWIDTH);
 
     fclose(f);
 

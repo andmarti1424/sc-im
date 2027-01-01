@@ -298,7 +298,8 @@ double eval(struct sheet * sh, struct ent * ent, struct enode * e, int rebuild_g
                 GraphAddEdge( getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1), getVertex(graph, sh_vp, lookat(sh_vp, vp->row, vp->col), 1) ) ;
                 return (double) 0;
             }
-            if (vp && vp->cellerror == CELLERROR && !(vp->flags & is_deleted)) {
+            // in the condition of @sum(A0:A9,A0>5) the cell is other one. see below
+            if (vp && vp->cellerror == CELLERROR && !(vp->flags & is_deleted) && ! rowoffset && ! coloffset) {
                 // here we store the dependences in a graph
                 if (ent && vp) GraphAddEdge( getVertex(graph, sh, lookat(sh, ent->row, ent->col), 1),
                                              getVertex(graph, sh_vp, lookat(sh_vp, vp->row, vp->col), 1) ) ;

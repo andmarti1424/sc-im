@@ -311,9 +311,9 @@ int is_idchar (int d) {
  */
 
 char * rtrim(char * string, char junk) {
-    char * original = string + strlen(string);
-    while(*--original == junk);
-    *(original + 1) = '\0';
+    size_t len = strlen(string);
+    while (len > 0 && string[len - 1] == junk) len--;
+    string[len] = '\0';
     return string;
 }
 

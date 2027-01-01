@@ -428,6 +428,10 @@ Commands for handling cell content:
                  will try to import formulas, rather than the final values of
                  a cell.
 
+                 A sheet can have up to 65536 rows and 702 columns. If the file
+                 has more, a warning says how many of them were loaded. If you
+                 save over that file, the other ones are lost.
+
      :load! {file}
                  Same as previous, but ignore changes done to the current
                  loaded spreadsheet.

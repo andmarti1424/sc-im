@@ -81,6 +81,7 @@ void openfile_under_cursor(int r, int c);
 const char *worderror(int errnum);
 
 // load functions
+int fits_in_sheet(int row, int col, int max_rows);
 void load_file(char * loading_file);
 void load_tbl(char * loading_file);
 void erasedb(struct sheet * sheet, int _free);

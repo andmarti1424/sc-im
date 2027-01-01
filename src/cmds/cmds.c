@@ -1125,6 +1125,10 @@ void int_deleterow(struct sheet * sh, int row, int mult) {
             sh->row_frozen[r] = sh->row_frozen[r+1];
             sh->row_format[r] = sh->row_format[r+1];
         }
+        // the last row of the table does not have other one below
+        for (c = 0; c < sh->maxcols; c++) *ATBL(sh, sh->tbl, r, c) = NULL;
+        sh->row_hidden[r] = sh->row_frozen[r] = 0;
+        sh->row_format[r] = 1;
 
         hold_external++; // all is evaluated again below
         rebuild_graph(); //TODO CHECK HERE WHY REBUILD IS NEEDED. See NOTE1 in shift.c

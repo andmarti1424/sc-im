@@ -312,6 +312,34 @@ static void add_xlsx_formula(int r, int c, const char * formula) {
 
 
 /**
+ * \brief Get the number of a column
+ * \param[in] pos position of a cell, as AB12. It can be after the last column of sc-im
+ * \return number of column. 0 is the first one
+ */
+static int get_xlsx_col(const char * pos) {
+    int c = 0;
+    while (isalpha((unsigned char) *pos) && c < 1000000) c = c * 26 + toupper((unsigned char) *pos++) - 'A' + 1;
+    return c > 0 ? c - 1 : 0;
+}
+
+
+/**
+ * \brief Check if a text is one of the errors of Excel
+ * \param[in] s
+ * \param[out] len its length
+ * \return the function of sc-im that gives that error. NULL if it is not an error
+ */
+static const char * get_xlsx_error(const char * s, size_t * len) {
+    static const char * errors[] = { "#REF!", "#VALUE!", "#DIV/0!", "#N/A", "#NAME?", "#NUM!", "#NULL!", "#SPILL!", "#CALC!" };
+    for (size_t i = 0; i < sizeof(errors) / sizeof(errors[0]); i++) {
+        *len = strlen(errors[i]);
+        if (! strncmp(s, errors[i], *len)) return i == 0 ? "@ref" : "@err";
+    }
+    return NULL;
+}
+
+
+/**
  * \brief Convert the names of the sheets of a formula: from 'My sheet'!A1 to {"My sheet"}!A1
  * \details The rest of it is converted to uppercase, except texts.
  * Previous versions of sc-im exported {"My sheet"}!A0 to xlsx, with the row of sc-im
@@ -327,6 +355,7 @@ static char * convert_xlsx_formula(const char * formula, const char * sheet, con
     size_t len = strlen(formula);
     // the worst case is a function: a @ is added to it. a name of a sheet gets 4 characters more: a! -> {"a"}!
     char * out = scxmalloc(len * 6 + 1), * o = out;
+    const char * error;
     int i;
 
     while (*s != '\0') {
@@ -339,6 +368,11 @@ static char * convert_xlsx_formula(const char * formula, const char * sheet, con
                 *o++ = *s++;
             }
             if (*s == '"') *o++ = *s++;
+
+        // #REF!
+        } else if ((error = get_xlsx_error(s, &len)) != NULL) {
+            o += sprintf(o, "%s", error);
+            s += len;
 
         // 'My sheet'!
         } else if (*s == '\'') {
@@ -455,8 +489,11 @@ void get_sheet_data(xmlDocPtr doc, xmlDocPtr doc_strings, xmlDocPtr doc_styles) 
         c = -1;
         for (cell = find_node(row->children, "c"); cell != NULL; cell = find_node(cell->next, "c")) {
             pos = (char *) xmlGetProp(cell, (xmlChar *) "r");
-            c = pos != NULL ? atocol(pos, strcspn(pos, "0123456789")) : c + 1;
+            c = pos != NULL ? get_xlsx_col(pos) : c + 1;
             xmlFree(pos);
+
+            // the first row is removed after the load, so there is one less. the cell can have just a format
+            if (cell->children == NULL ? c >= ABSMAXCOLS || r >= MAXROWS : ! fits_in_sheet(r, c + 1, MAXROWS - 1)) continue;
 
             char * type = (char *) xmlGetProp(cell, (xmlChar *) "t");
             char * style = (char *) xmlGetProp(cell, (xmlChar *) "s");
@@ -467,6 +504,8 @@ void get_sheet_data(xmlDocPtr doc, xmlDocPtr doc_strings, xmlDocPtr doc_styles) 
             char * text = NULL;
             char date_format[BUFFERSIZE];
             int is_date;
+            const char * error;
+            size_t len;
             if (type == NULL) type = (char *) xmlStrdup((const xmlChar *) "n");
 
             // what is empty is the same as what does not exist
@@ -494,6 +533,11 @@ void get_sheet_data(xmlDocPtr doc, xmlDocPtr doc_strings, xmlDocPtr doc_styles) 
 
             } else if (! strcmp(type, "inlineStr")) { // text in the cell
                 text = get_xlsx_text(find_node(cell->children, "is"));
+
+            } else if (! strcmp(type, "str") && formula != NULL && value != NULL &&
+                       (error = get_xlsx_error(value, &len)) != NULL && value[len] == '\0') { // error written by sc-im
+                if (get_conf_int("xlsx_readformulas")) add_xlsx_formula(r, c, formula);
+                else import_number(r, c, error);
 
             } else if (! strcmp(type, "str")) {       // text that is the result of a formula
                 if (value != NULL) text = convert_line_breaks((char *) xmlStrdup((xmlChar *) value));
@@ -717,7 +761,7 @@ int open_xlsx(char * fname, char * encoding) {
 
     for (i = 0; i < n_loaded; i++) {
         struct sheet * sh = session->cur_doc->cur_sh = loaded[i];
-        auto_fit(sh, 0, sh->maxcols, DEFWIDTH);
+        auto_fit(sh, 0, sh->maxcols - 1, DEFWIDTH);
         deleterow(sh, sh->currow, 1);
     }
     if (loaded != NULL) scxfree((char *) loaded);
@@ -793,8 +837,8 @@ int export_xlsx(char * filename) {
                         format_set_underline(format, LXW_UNDERLINE_SINGLE);
 
                     // handle fg color
-                    if ((*pp)->ucolor != NULL && (*pp)->ucolor->fg) {
-                        int fgcolor;
+                    if ((*pp)->ucolor != NULL) {
+                        int fgcolor = LXW_COLOR_UNSET; // custom colors and the default one are not exported
                         switch ((*pp)->ucolor->fg) {
                             case BLACK:
                                 fgcolor = LXW_COLOR_BLACK;
@@ -821,12 +865,12 @@ int export_xlsx(char * filename) {
                                 fgcolor = LXW_COLOR_WHITE;
                                 break;
                         }
-                        format_set_font_color(format, fgcolor);
+                        if (fgcolor != LXW_COLOR_UNSET) format_set_font_color(format, fgcolor);
                     }
 
                     // handle bg color
-                    if ((*pp)->ucolor != NULL && (*pp)->ucolor->bg) {
-                        int bgcolor;
+                    if ((*pp)->ucolor != NULL) {
+                        int bgcolor = LXW_COLOR_UNSET; // custom colors and the default one are not exported
                         switch ((*pp)->ucolor->bg) {
                             case BLACK:
                                 bgcolor = LXW_COLOR_BLACK;
@@ -853,11 +897,18 @@ int export_xlsx(char * filename) {
                                 bgcolor = LXW_COLOR_WHITE;
                                 break;
                         }
-                        format_set_bg_color(format, bgcolor);
+                        if (bgcolor != LXW_COLOR_UNSET) format_set_bg_color(format, bgcolor);
                     }
 
-                    // dateformat
-                    if ((*pp) && (*pp)->format && (*pp)->format[0] == 'd') {
+                    // an error. Excel calculates the formula, so it is an error there too. #VALUE! is the most general one
+                    const char * error = (*pp)->cellerror == CELLOK ? NULL : (*pp)->cellerror == CELLREF ? "#REF!" : "#VALUE!";
+                    if (error != NULL && ! ((*pp)->expr && get_conf_int("xlsx_readformulas"))) {
+                        char formula[16];
+                        sprintf(formula, "=%s", error);
+                        worksheet_write_formula_str(worksheet, row, col, formula, format, error);
+
+                        // dateformat
+                    } else if (error == NULL && (*pp)->format && (*pp)->format[0] == 'd') {
                         char sc_format[BUFFERSIZE];
                         char * st = NULL;
                         strcpy(sc_format, &((*pp)->format[1]));
@@ -883,7 +934,8 @@ int export_xlsx(char * filename) {
                         // names of functions that are different in xlsx. @count also counts the texts, like counta
                         static const char * names[][2] = {
                             {"@count", "counta"}, {"@sum", "sum"}, {"@prod", "product"}, {"@avg", "average"},
-                            {"@min", "min"}, {"@max", "max"}, {"@abs", "abs"}, {"@stddev", "stdev"}
+                            {"@min", "min"}, {"@max", "max"}, {"@abs", "abs"}, {"@stddev", "stdev"},
+                            {"@ref", "#REF!"}, {"@err", "#VALUE!"}
                         };
                         char * strf, * formula = malloc(strlen(line) + 2);
                         sprintf(formula, "=%s", line);
@@ -893,8 +945,8 @@ int export_xlsx(char * filename) {
                             free(formula);
                             formula = strf;
                         }
-                        worksheet_write_formula(worksheet, row, col, formula, NULL);
-                        worksheet_write_formula_num(worksheet, row, col, formula, NULL, (*pp)->v);
+                        if (error != NULL) worksheet_write_formula_str(worksheet, row, col, formula, NULL, error);
+                        else worksheet_write_formula_num(worksheet, row, col, formula, NULL, (*pp)->v);
                         free(formula);
 
                         // If a numeric value exists

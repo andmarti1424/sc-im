@@ -124,7 +124,7 @@ int open_xls(char * fname, char * encoding) {
     // Read XLS file
     xlsWorkBook * pWB;
     xlsWorkSheet * pWS;
-    WORD r, c;
+    int r, c; // they do not fit in a WORD after the last row
     pWB = xls_open(fname, encoding);
 
     wchar_t line_interp[FBUFLEN] = L"";
@@ -202,7 +202,7 @@ int open_xls(char * fname, char * encoding) {
     }
     xls_close_WS(pWS);
     xls_close_WB(pWB);
-    auto_fit(sh, 0, sh->maxcols, DEFWIDTH);
+    auto_fit(sh, 0, sh->maxcols - 1, DEFWIDTH);
     return 0;
 #else
     return -1;
