@@ -1729,12 +1729,10 @@ setitem :
                                   {  if ($3 == 0) parse_str(user_conf_d, "xlsx_readformulas=0", TRUE);
                                      else         parse_str(user_conf_d, "xlsx_readformulas=1", TRUE); }
     |    K_NOXLSX_READFORMULAS    {               parse_str(user_conf_d, "xlsx_readformulas=0", TRUE); }
-    |    K_NOCURSES               {  if (! session->cur_doc->loading) parse_str(user_conf_d, "nocurses=1", TRUE); }
-    |    K_NOCURSES '=' NUMBER    {  if (! session->cur_doc->loading) {
-                                         if ($3 == 0) parse_str(user_conf_d, "nocurses=0", TRUE);
-                                         else         parse_str(user_conf_d, "nocurses=1", TRUE); }
-                                     }
-    |    K_CURSES                 {  if (! session->cur_doc->loading) parse_str(user_conf_d, "nocurses=0", TRUE); }
+                                  // these ones are ignored: the interface was already started, or not. see --nocurses
+    |    K_NOCURSES               { }
+    |    K_NOCURSES '=' NUMBER    { }
+    |    K_CURSES                 { }
     |    K_NUMERIC                {               parse_str(user_conf_d, "numeric=1", TRUE); }
     |    K_NUMERIC '=' NUMBER     {  if ($3 == 0) parse_str(user_conf_d, "numeric=0", TRUE);
                                      else         parse_str(user_conf_d, "numeric=1", TRUE); }

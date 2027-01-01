@@ -19,6 +19,10 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 01/01/2027:
+            Fix crash with :set nocurses, or with "set curses" in a script. They are ignored if sc-im is already running.
+            Fix warnings of the compiler with -O2.
+            Added test83
+
             Do not overwrite a file that was not loaded completely, unless "!" is used: :w!, :wq! or :x!. Issue #908.
             Fix :wq! It wrote a file with the name "!.sc", and it did not quit.
             Added test82

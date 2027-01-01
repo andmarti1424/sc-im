@@ -2267,7 +2267,7 @@ Commands for handling cell content:
     program that keeps it open, add '< /dev/null' to not wait for them.
 
     It can also be run interactively without the ncurses interface if you pass
-    the --nocurses flag.
+    the --nocurses flag. It cannot be changed later with the set command.
 
     You can set the --output parameter to save the results to a file.
 

@@ -226,8 +226,8 @@ static int count_sheet_refs(struct roman * roman, struct sheet * sh, struct shee
  */
 void delsheet(struct roman * roman, char * name, int force) {
     struct sheet * sh = name == NULL ? roman->cur_sh : search_sheet(roman, name);
-    struct sheet * first_sh;
-    struct ent * first;
+    struct sheet * first_sh = NULL;
+    struct ent * first = NULL;
     int count;
 
     if (sh == NULL) {

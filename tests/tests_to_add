@@ -80,3 +80,4 @@ test79: errors of the cells that are used in a text, and @count in xlsx files. (
 test80: files with more rows or columns than the limits. (needs python3)
 test81: errors lost in a formula, and errors and colors in xlsx files. (needs python3)
 test82: save a file that was not loaded completely. (needs python3)
+test83: the interface cannot be enabled or disabled when sc-im is running. (needs python3)

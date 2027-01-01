@@ -1053,7 +1053,7 @@ void do_commandmode(struct block * sb) {
                 if (curfile != NULL && strlen(curfile) && backup_exists(curfile)) remove_backup(curfile);
                 #endif
                 if (roman->name == NULL) roman->name = malloc(sizeof(char)*PATHLEN);
-                strncpy(roman->name, name, PATHLEN - 1);
+                snprintf(roman->name, PATHLEN, "%s", name);
                 sc_info("File name set to \"%s\"", roman->name);
             }
 

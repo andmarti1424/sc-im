@@ -313,7 +313,7 @@ int main (int argc, char ** argv) {
     }
 
     // initiate ui
-    FILE * f;
+    FILE * f = NULL; // just used with nocurses
     if ( ! get_conf_int("nocurses")) {
         // we show welcome screen if no spreadsheet was passed to sc-im
         // and no input was sent throw pipeline
