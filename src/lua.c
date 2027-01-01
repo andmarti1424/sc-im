@@ -363,6 +363,18 @@ void doLuainit() {
     return;
 }
 
+static char * missing = NULL; // names of the scripts that were not found, separated by \n. See show_missing_script()
+
+/**
+ * \brief Forget the scripts that were not found, so the message is shown again if they are still missing
+ * \return none
+ */
+void forget_missing_scripts() {
+    free(missing);
+    missing = NULL;
+}
+
+
 /**
  * \brief TODO Document doLuaclose()
  *
@@ -372,8 +384,29 @@ void doLuainit() {
 void doLuaclose() {
     if (L != NULL) lua_close(L);
     L = NULL;
+    forget_missing_scripts();
     return;
 }
+
+/**
+ * \brief Show a message if a script was not found
+ * \details Just once, as a cell can be evaluated many times, until forget_missing_scripts() is called
+ * \param[in] name its name, after lua/
+ * \return none
+ */
+static void show_missing_script(const char * name) {
+    const char * xdg = getenv("XDG_CONFIG_HOME");
+    size_t used = missing == NULL ? 0 : strlen(missing);
+    char key[PATHLEN + 2];
+    snprintf(key, sizeof(key), "\n%s\n", name);
+    if (missing != NULL && strstr(missing, key) != NULL) return;
+
+    missing = realloc(missing, used + strlen(key) + 1);
+    strcpy(missing + used, key);
+    sc_error("Lua script \"%s\" not found in %s%s/lua/ or " HELP_PATH "/lua/", name,
+        xdg != NULL ? xdg : "~", xdg != NULL ? "/sc-im" : "/" CONFIG_DIR);
+}
+
 
 /**
  * \brief Run the script of a @lua formula
@@ -432,7 +465,8 @@ char * doLUA(struct sheet * sh, struct ent * ent, struct enode * se, int dg_stor
 
        /* Tell what function to run */
        //    lua_getglobal(L, "tellme");
-    }
+    } else
+        show_missing_script(buffer + strlen("lua/"));
 
     roman->loading=reallyloading;
     if (lua_gettop(L) > top && lua_type(L, -1) == LUA_TSTRING) {
@@ -547,7 +581,8 @@ void doLuaTrigger_cell(struct ent *p, int flags) {
         if (lua_pcall(L, 3, 0, 0))               /* Run the function */
             ui_bail(L, "lua_pcall() failed");    /* Error out if Lua file has an error */
         //sc_debug("Back in C again");
-   }
+   } else
+       show_missing_script(trigger->file);
    return;
 }
 #endif

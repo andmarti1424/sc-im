@@ -63,6 +63,9 @@
 #endif
 
 #include "conf.h"
+#ifdef XLUA
+#include "lua.h"
+#endif
 #include "maps.h"
 #include "yank.h"
 #include "cmds/cmds.h"
@@ -972,6 +975,9 @@ sc_readfile_result readfile(char * fname, int eraseflg) {
     if (! strlen(fname)) return 0;
     roman->loading = 1;
     too_big.rows = too_big.cols = 0;
+#ifdef XLUA
+    forget_missing_scripts();
+#endif
     free(roman->incomplete);
     roman->incomplete = NULL;
 

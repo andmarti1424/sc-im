@@ -19,6 +19,11 @@ this could allow future use of registers to copy to and paste from.
 *********
 v0.8.7
 01/01/2027:
+            Show a message if the script of @lua or of a trigger is not found. Issue #733.
+            Fix the example of a Lua script, and add a README to examples/lua.
+            Fix build without Lua.
+            Added test86
+
             Fix numbers with symbols as € or ¥ in their format: they were not aligned to the right, or were shown as *****. Issue #891.
             Fix spaces in the header if there are symbols or accents in the format, or in the name of the file or the sheet.
             Fix numbers with symbols copied to the clipboard from cells with several lines.

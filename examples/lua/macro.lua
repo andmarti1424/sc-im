@@ -1,21 +1,25 @@
-tmp=sc.lquery("Info from Lua, type in your input: ")
-sc.lsetstr(0,0,tmp)  --   Write string from User Query to   A0
-sc.lsetstr(1,1,"String From Lua")   -- Write String to B1
+-- Example of a script for @lua. See README in this directory: it has to be copied before test.sc is opened
+-- Columns and rows are numbers, and the first one is 0: A0 is 0,0 and C5 is 2,5
 
-for a=10,20,1 do
-for b=10,20,1 do
+tmp = sc.lquery("Info from Lua, type a text: ")
 
-sc.lsetnum(a,b,((a-9)*(b-9)))      -- Set a column and b row some numbers
+sc.lsetstr(1, 1, "String from Lua")      -- write a text to B1
+
+for a = 10, 20 do
+    for b = 10, 20 do
+        sc.lsetnum(a, b, (a-9) * (b-9))  -- write some numbers, from K10 to U20
+    end
 end
-end
 
-sc.lsetform(1,5,"@sum(a5:a7)")     -- write Formula to B5
+sc.lsetform(1, 5, "@sum(a6:a8)")         -- write a formula to B5
 
-sc.lsetnum(1,4,sc.maxcols)         -- write maxcolums currently in use to B4
+sc.lsetnum(1, 4, sc.maxcols())           -- write the current number of columns to B4
 
+c, r = sc.a2colrow("c5")                 -- the column and the row of C5, as numbers: 2 and 5
+sc.lsetstr(1, 2, sc.colrow2a(c, r) .. " is column " .. c .. " and row " .. r)  -- and the other way, to B2
 
-c,r=sc.a2colrow("c5")              -- returns the number representation of "c5" cell should be 3, 5
-print("column "..c.." row "..r)
-print("        and the asci is "..sc.colrow2a(c,r))     -- show the ascii representation of numeric column row
+sc.sc("LET C22=B5*5")                    -- send a command to sc-im
 
-sc.sc("LET C22=B5*5")              -- pass whole cmd to interpretter.
+-- do not use print() here: it writes over the screen
+
+return tmp                               -- the text that the user entered is shown in the cell that has @lua

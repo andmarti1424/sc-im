@@ -47,4 +47,5 @@ char * doLUA(struct sheet * sh, struct ent * ent, struct enode * se, int dg_stor
 void doLuainit();
 void doLuaTrigger_cell(struct ent * p, int rw);
 void doLuaclose();
+void forget_missing_scripts();
 #endif

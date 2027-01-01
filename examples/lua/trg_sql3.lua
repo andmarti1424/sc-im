@@ -2,7 +2,7 @@
 -- use sqlite3 to create in /tmp/db.sql3
 -- CREATE TABLE account ( date DATETIME, val REAL);
 -- watch account table when defining trigger in scim
--- place this file in /usr/local/share/scim/lua
+-- place this file in $HOME/.config/sc-im/lua or /usr/local/share/sc-im/lua
 -- define trigger as follow : trigger a5 "mode=W type=LUA file=trg_sql3.lua function=trg"
 -- when ever something writen to a5, it will be inserted into account table
 

@@ -1,5 +1,8 @@
 This is an example of an "READ" trigger.
-Place the getstock.lua in $HOME/.scim/lua or /usr/local/share/scim/lua.
+NOTE: it is just a model of how a trigger is written. The page of Yahoo that the
+script uses might not work anymore, so you may have to change it for other one.
+
+Place the getstock.lua in $HOME/.config/sc-im/lua or /usr/local/share/sc-im/lua.
 Make sure the getstock.lua has sufficient permission for sc-im to read it.
 Start sc-im and load the stock.sc, after while depending on your internet
 Connection, you should get the current stock value of those tree example 

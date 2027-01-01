@@ -227,7 +227,6 @@ void do_trigger(struct ent *p , int rw) {
 
 #ifdef XLUA
     if ((trigger->flag & TRG_LUA ) == TRG_LUA) {
-        sc_info("%d %d", p->row, p->col);
         doLuaTrigger_cell(p,rw);
     }
 #endif

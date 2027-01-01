@@ -2067,7 +2067,7 @@ Commands for handling cell content:
 
         The search path for LUA scripts files is $HOME/.config/sc-im/lua/
         or /usr/local/share/sc-im/lua (in that order). The current
-        directory is not used.
+        directory is not used. If a script is not found, a message is shown.
 
         To call a lua script use \" as with any other string function.
         @lua("luascript", 1)
@@ -2224,7 +2224,8 @@ Commands for handling cell content:
 
         The search path for LUA scripts files is
         $HOME/.config/sc-im/lua/ or /usr/local/share/sc-im/lua (in that order)
-        Example can be found in sc-im/examples/lua in source code tree.
+        Example can be found in sc-im/examples/lua in source code tree. Its
+        README says how to run it.
 
 
 ==============================================================================

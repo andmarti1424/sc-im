@@ -1,0 +1,38 @@
+Lua examples
+============
+
+sc-im looks for the scripts in these directories, in this order. It does not use the
+current directory, nor the one of the sheet:
+
+    $HOME/.config/sc-im/lua/
+    /usr/local/share/sc-im/lua/
+
+They are run by sc-im, and not with the "lua" command: "sc" just exists inside sc-im.
+
+
+macro.lua: a script that is called from a cell
+----------------------------------------------
+1. Copy the script:
+       mkdir -p ~/.config/sc-im/lua
+       cp macro.lua ~/.config/sc-im/lua/
+2. Open the sheet:
+       sc-im test.sc
+3. Type a text when it is asked, and ENTER.
+
+Your text is shown in A0, which has the formula @lua("macro.lua",0). The script also
+writes texts in B1 and B2, numbers in B4 and from K10 to U20, and formulas in B5 and C22.
+
+If nothing of that is seen, there is a message that says where the script has to be.
+
+
+getstock.lua: a trigger
+-----------------------
+See stock.readme.
+
+
+trg_sql3.lua: a trigger that writes to a sqlite3 database
+---------------------------------------------------------
+See the comments of the file. It needs luasql, that can be installed with luarocks.
+
+
+More information in the help of sc-im: @lua, :trigger, and "LUA Scripts and Triggers".

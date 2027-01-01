@@ -44,6 +44,7 @@
 
 #include <wchar.h>
 #include <stdlib.h>
+#include <limits.h> // for UCHAR_MAX
 #include <string.h>
 #include <fcntl.h>
 #include <unistd.h>

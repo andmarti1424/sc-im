@@ -1635,6 +1635,10 @@ static int depends_on_itself(struct sheet * sh, struct ent * v) {
 void let(struct roman * roman, struct sheet * sh, struct ent * v, struct enode * e) {
     if (locked_cell(sh, v->row, v->col)) return;
 
+    #ifdef XLUA
+    if (! roman->loading) forget_missing_scripts();
+    #endif
+
     #ifdef UNDO
     extern struct ent_ptr * deps;
     if (! roman->loading) {   /*also skipped during lua script execution */
@@ -1937,6 +1941,10 @@ static int text_formula_returns(struct enode * se) {
  */
 void slet(struct roman * roman, struct sheet * sh, struct ent * v, struct enode * se, int flushdir) {
     if (locked_cell(sh, v->row, v->col)) return;
+
+    #ifdef XLUA
+    if (! roman->loading) forget_missing_scripts();
+    #endif
 
     #ifdef UNDO
     extern struct ent_ptr * deps;
