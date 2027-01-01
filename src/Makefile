@@ -26,7 +26,7 @@ CONFIG_FILE=scimrc
 
 LDLIBS += -lm
 
-CFLAGS += -Wall -g
+CFLAGS += -Wall -O2 -g
 CFLAGS += -DNCURSES
 CFLAGS += -D_XOPEN_SOURCE_EXTENDED -D_GNU_SOURCE
 CFLAGS += -DSNAME=\"$(name)\"

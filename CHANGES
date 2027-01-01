@@ -57,9 +57,6 @@ v0.8.7
             Faster update of the cells that depend on the one that changes, in sheets with many formulas
             Added test71.
 
-            Faster update of the cells that depend on the one that changes, in sheets with many formulas
-            Added test71.
-
             external_functions is not saved in the sheets, as it has to be set in scimrc
             Added test70.
 
