@@ -39,7 +39,7 @@ check_vallog() {
 # $1 file $2 commands. Print the output, without the name of the sheet ONE in the formulas
 output() {
     echo -e "$2" > ${NAME}_cmds
-    eval $VALGRIND_CMD ../src/sc-im $1 --nocurses --nodebug --quit_afterload < ${NAME}_cmds 2>&1 | grep -v '^$\|Interp\|Change: \|Writing file' | sed 's/{"ONE"}!//g; s/{"Sheet1"}!//g'
+    eval $VALGRIND_CMD ../src/sc-im $1 --nocurses --nodebug --quit_afterload < ${NAME}_cmds 2>&1 | grep -v '^$\|Interp\|Change: \|Writing file\|^Lua script .* not found in ' | sed 's/{"ONE"}!//g; s/{"Sheet1"}!//g'
     rm ${NAME}_cmds
 }
 
